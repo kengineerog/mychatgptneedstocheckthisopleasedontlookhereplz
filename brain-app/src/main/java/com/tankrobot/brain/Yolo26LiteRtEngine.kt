@@ -37,19 +37,9 @@ class Yolo26LiteRtEngine(private val modelFile: File) : AutoCloseable {
     @Synchronized fun load(): String {
         check(modelFile.exists() && modelFile.length() > 1_000_000L) { "YOLO26n model file missing: ${modelFile.absolutePath}" }
         closeModel()
-        var failure: Throwable? = null
-        try {
-            compiled = CompiledModel.create(modelFile.absolutePath, CompiledModel.Options(Accelerator.GPU))
-            backendName = "LiteRT GPU (driver-selected)"
-            return backendName
-        } catch (t: Throwable) { failure = t }
-        try {
-            compiled = CompiledModel.create(modelFile.absolutePath, CompiledModel.Options(Accelerator.CPU))
-            backendName = "LiteRT CPU fallback"
-            return backendName
-        } catch (cpu: Throwable) {
-            throw IllegalStateException("LiteRT could not load YOLO26n on GPU or CPU. GPU: ${failure?.message}; CPU: ${cpu.message}", cpu)
-        }
+        compiled = CompiledModel.create(modelFile.absolutePath, CompiledModel.Options(Accelerator.CPU))
+        backendName = "LiteRT CPU"
+        return backendName
     }
 
     @Synchronized fun inferJpeg(jpeg: ByteArray, threshold: Float = 0.45f): Result {
