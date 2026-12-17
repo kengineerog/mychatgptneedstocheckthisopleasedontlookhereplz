@@ -37,6 +37,7 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
                 return false
             }
             if (!active.compareAndSet(false, true)) return true
+            CameraFrameStore.clearDetections()
             val runGeneration = generation.incrementAndGet()
             worker.execute { loadAndStart(runGeneration) }
         }
@@ -68,6 +69,7 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
             synchronized(lifecycleLock) {
                 if (!closed && generation.get() == runGeneration) {
                     active.set(false)
+                    CameraFrameStore.clearDetections()
                     inferenceTask?.cancel(false)
                     inferenceTask = null
                     engine = null
@@ -91,6 +93,7 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
         try {
             val result = runtime.inferJpeg(next.third)
             if (next.first == "front") lastFront = next.second else lastRear = next.second
+            CameraFrameStore.setDetections(next.first, result.detections)
             latest = runtime.toJson(result, next.first).put("running", true).put("timestampMs", System.currentTimeMillis())
             onResult(latest)
         } catch (e: Exception) {
@@ -105,6 +108,7 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
         synchronized(lifecycleLock) {
             if (closed) return
             active.set(false)
+            CameraFrameStore.clearDetections()
             generation.incrementAndGet()
             inferenceTask?.cancel(false)
             inferenceTask = null
