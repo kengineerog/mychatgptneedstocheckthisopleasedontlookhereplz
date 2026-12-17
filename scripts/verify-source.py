@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fast structural checks for TankRobot v1.01.6; not a substitute for Gradle build/tests."""
+"""Structural source checks for TankRobot v1.02; not a substitute for Gradle tests."""
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -8,12 +8,45 @@ ROOT = Path(__file__).resolve().parents[1]
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 errors = []
 
-for xml_path in ROOT.rglob("*.xml"):
+def read(relative: str) -> str:
+    try:
+        return (ROOT / relative).read_text(encoding="utf-8")
+    except OSError as exc:
+        errors.append(f"Missing/unreadable {relative}: {exc}")
+        return ""
+
+# Parse every Android manifest/resource XML file.
+xml_files = list(ROOT.rglob("*.xml"))
+for xml_path in xml_files:
     try:
         ET.parse(xml_path)
     except ET.ParseError as exc:
         errors.append(f"Invalid XML: {xml_path.relative_to(ROOT)}: {exc}")
 
+# Keep the Micromax and Moto operator interfaces functionally identical.
+primary_main = read("controller-app/src/main/java/com/tankrobot/controller/MainActivity.java")
+backup_main = read("backup-controller/src/main/java/com/tankrobot/backup/MainActivity.java")
+primary_main_normalized = primary_main.replace("package com.tankrobot.controller;", "package PACKAGE;")
+backup_main_normalized = backup_main.replace("package com.tankrobot.backup;", "package PACKAGE;")
+backup_main_normalized = (backup_main_normalized
+    .replace("TANK BACKUP CONTROLLER", "TANK CONTROLLER")
+    .replace("Moto G 2nd generation • Android 6.0", "Micromax CanvasTab P290 • Android 5.0.1")
+    .replace("Moto G 2nd generation backup", "Micromax CanvasTab P290"))
+if primary_main_normalized != backup_main_normalized:
+    errors.append("Primary and backup controller MainActivity files are not in parity")
+
+for name in ("RobotClient.java", "JoystickPad.java"):
+    primary = read(f"controller-app/src/main/java/com/tankrobot/controller/{name}")
+    backup = read(f"backup-controller/src/main/java/com/tankrobot/backup/{name}")
+    primary = primary.replace("package com.tankrobot.controller;", "package PACKAGE;")
+    backup = backup.replace("package com.tankrobot.backup;", "package PACKAGE;")
+    if name == "JoystickPad.java":
+        primary = primary.replace("API-21-compatible", "API-compatible")
+        backup = backup.replace("API-23-compatible", "API-compatible")
+    if primary != backup:
+        errors.append(f"Primary and backup {name} files are not in parity")
+
+# Both controller manifests must retain isolated simulator activities.
 for module, package in (("controller-app", "controller"), ("backup-controller", "backup")):
     base = ROOT / module
     try:
@@ -33,8 +66,72 @@ for module, package in (("controller-app", "controller"), ("backup-controller", 
     except (OSError, ET.ParseError) as exc:
         errors.append(f"{module}: {exc}")
 
-build = (ROOT / "build.gradle.kts").read_text()
-wrapper = (ROOT / "gradle/wrapper/gradle-wrapper.properties").read_text()
+# Every v1.02 Android module advertises the same release identity.
+for module in ("brain-app", "controller-app", "backup-controller"):
+    gradle = read(f"{module}/build.gradle.kts")
+    if 'versionName = "1.02"' not in gradle:
+        errors.append(f"{module}: versionName is not 1.02")
+
+# Tablet -> Brain remote action protocol is wired end-to-end.
+server = read("brain-app/src/main/java/com/tankrobot/brain/RobotServer.kt")
+service = read("brain-app/src/main/java/com/tankrobot/brain/RobotService.kt")
+controller = primary_main
+client = read("controller-app/src/main/java/com/tankrobot/controller/RobotClient.java")
+required_actions = (
+    "model_status", "vision_start", "vision_stop", "functiongemma_load",
+    "functiongemma_ask", "whisper_transcribe", "tts_test", "route_start",
+    "route_stop", "route_list", "route_compare", "imu_status",
+    "imu_calibrate_mount", "drive_trim_set", "warning_show", "warning_stop",
+    "system_diagnostics",
+)
+if '"brain_action"' not in server or '"brain_action_result"' not in server:
+    errors.append("RobotServer is missing the Brain action request/result protocol")
+if "sendBrainAction" not in client or "sendBrainTrim" not in client:
+    errors.append("Controller RobotClient is missing remote Brain action/trim senders")
+for action in required_actions:
+    if f'"{action}"' not in service:
+        errors.append(f"RobotService does not handle {action}")
+    if f'"{action}"' not in controller:
+        errors.append(f"Tablet operator UI does not expose {action}")
+
+# Joystick drag must be protected from the enclosing ScrollView, including cancel/release.
+for module, package in (("controller-app", "controller"), ("backup-controller", "backup")):
+    joystick = read(f"{module}/src/main/java/com/tankrobot/{package}/JoystickPad.java")
+    activity = read(f"{module}/src/main/java/com/tankrobot/{package}/MainActivity.java")
+    for token in ("isGestureActive", "requestAncestorInterception", "ACTION_CANCEL", "onDetachedFromWindow"):
+        if token not in joystick:
+            errors.append(f"{module}: JoystickPad is missing {token}")
+    if "JoystickScrollView" not in activity or "scroll.setJoystick(joystick)" not in activity:
+        errors.append(f"{module}: joystick-aware parent ScrollView is not connected")
+
+# Rear-camera selection and fallback must be explicit and front streaming disabled.
+camera = read("brain-app/src/main/java/com/tankrobot/brain/CameraPreviewActivity.kt")
+relay = read("brain-app/src/main/java/com/tankrobot/brain/MjpegServer.kt")
+for token in ("LENS_FACING_BACK", "CAMERA_FACING_BACK", "fallbackToLegacy", "Camera1 compatibility fallback"):
+    if token not in camera:
+        errors.append(f"Rear-camera implementation is missing {token}")
+if "frontView" in camera:
+    errors.append("Rear-camera preview still declares a separate front preview view")
+if "/rear.mjpg" not in relay or "FRONT CAMERA</h3><img src='/front.mjpg'" in relay:
+    errors.append("MJPEG landing page is not rear-camera-first")
+
+# The Redmi is explicitly described as a compute node and exposes the rear capture launcher.
+brain_ui = read("brain-app/src/main/java/com/tankrobot/brain/MainActivity.kt")
+if "ONBOARD COMPUTE NODE" not in brain_ui or "START REAR CAMERA STREAM" not in brain_ui:
+    errors.append("Tank Brain UI is not the simplified compute-node screen")
+
+# The model download/export/push workflow must be documented and available.
+for relative in ("scripts/setup-models.ps1", "scripts/export-yolo26n.ps1", "scripts/push-models.ps1"):
+    if not (ROOT / relative).is_file():
+        errors.append(f"Missing model workflow script: {relative}")
+model_doc = read("models/README.md")
+for token in ("yolo26n.tflite", "functiongemma-270m.litertlm", "ggml-tiny.en.bin", "push-models.ps1"):
+    if token not in model_doc:
+        errors.append(f"Model guide is missing {token}")
+
+# Toolchain pins.
+build = read("build.gradle.kts")
+wrapper = read("gradle/wrapper/gradle-wrapper.properties")
 if 'version "9.1.0"' not in build:
     errors.append("Root build does not pin AGP 9.1.0")
 if "kotlin-gradle-plugin:2.4.0" not in build:
@@ -48,7 +145,12 @@ if errors:
         print(" - " + error)
     sys.exit(1)
 
-print(f"PASS: parsed {len(list(ROOT.rglob('*.xml')))} XML files")
-print("PASS: both controller simulators are isolated from network/motor commands")
-print("PASS: drive math helpers and version-pinned toolchain declarations are present")
-print("NOTE: run .\\build-apks.ps1 -RunTests for the actual Android compile and JUnit tests")
+print(f"PASS: parsed {len(xml_files)} XML files")
+print("PASS: primary/backup controller UI, client and joystick source parity")
+print("PASS: tablet-to-Brain action protocol and all declared action handlers")
+print("PASS: joystick scroll interception, cancel and detach neutralization")
+print("PASS: rear-camera selection, fallback markers and rear-first relay")
+print("PASS: model download/export/push scripts and documentation")
+print("PASS: v1.02 module versions and pinned Gradle/Kotlin toolchain")
+print("NOTE: this is a structural audit, not a Kotlin/Java compile.")
+print("NOTE: run .\\build-apks.ps1 -Clean -RunTests for the Android build and JUnit suite.")
