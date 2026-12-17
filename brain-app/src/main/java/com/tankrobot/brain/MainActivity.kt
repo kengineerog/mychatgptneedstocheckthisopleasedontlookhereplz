@@ -27,6 +27,8 @@ class MainActivity : Activity() {
     private lateinit var connectionStatus: TextView
     private lateinit var nodeDetails: TextView
     private lateinit var modelDetails: TextView
+    @Volatile private var modelImportRunning = false
+    @Volatile private var modelImportMessage: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
@@ -73,7 +75,7 @@ class MainActivity : Activity() {
         ))
         root.addView(section("CAMERA CAPTURE"))
         root.addView(text(
-            "Start the camera here once the phone is mounted vertically. Preview rotation follows the phone display; use REAR or FRONT controls to switch cameras. The selected camera stays in the foreground while the tablet receives the local MJPEG feed on port 8766.",
+            "Start the rear-facing camera here once the phone is mounted. The camera stays in the foreground while the tablet receives the local MJPEG feed on port 8766.",
             13, false, 0xFF9CB0C2.toInt()
         ))
         root.addView(button("START CAMERA STREAM", 0xFF1769AA.toInt()) {
@@ -127,6 +129,10 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_MODEL_IMPORT || resultCode != RESULT_OK || data == null) return
+        if (modelImportRunning) {
+            Toast.makeText(this, "A model import is already running.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val selected = mutableListOf<Uri>()
         data.clipData?.let { clip ->
             for (i in 0 until clip.itemCount) selected += clip.getItemAt(i).uri
@@ -141,54 +147,81 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Tank Brain service is not ready. Try again.", Toast.LENGTH_LONG).show()
             return
         }
-        val messages = mutableListOf<String>()
-        var imported = 0
-        for (uri in selected) {
-            val displayName = queryDisplayName(uri)
-            val targetName = when (displayName.lowercase(java.util.Locale.US)) {
-                "yolo26n.tflite" -> "yolo26n.tflite"
-                "functiongemma-270m.litertlm" -> "functiongemma-270m.litertlm"
-                "ggml-tiny.en.bin" -> "ggml-tiny.en.bin"
-                else -> null
-            }
-            if (targetName == null) {
-                messages += "Skipped $displayName (unsupported filename)"
-                continue
-            }
-            val minimumBytes = if (targetName == "yolo26n.tflite") 1_000_000L else 10_000_000L
-            val destination = File(service.models.modelDirectory, targetName)
-            val temporary = File(service.models.modelDirectory, "$targetName.importing")
-            try {
-                val input = contentResolver.openInputStream(uri)
-                    ?: throw IllegalStateException("Could not read selected file")
-                input.use { source ->
-                    temporary.outputStream().buffered().use { output -> source.copyTo(output) }
-                }
-                if (temporary.length() <= minimumBytes) {
-                    throw IllegalStateException("File is too small (" + temporary.length() + " bytes); file may be incomplete")
-                }
-                val backup = File(service.models.modelDirectory, "$targetName.previous")
-                if (backup.exists()) backup.delete()
-                if (destination.exists() && !destination.renameTo(backup)) {
-                    throw IllegalStateException("Could not stage the existing model file for replacement")
-                }
-                val installed = temporary.renameTo(destination)
-                if (!installed) {
-                    if (backup.exists()) backup.renameTo(destination)
-                    throw IllegalStateException("Could not move the verified model file into place")
-                }
-                if (backup.exists()) backup.delete()
-                imported++
-                messages += "Installed $targetName (" + destination.length() + " bytes)"
-            } catch (e: Exception) {
-                temporary.delete()
-                messages += "Failed $targetName: " + (e.message ?: e.javaClass.simpleName)
-            }
-        }
+
+        // Model files can be hundreds of megabytes. Never copy them on the UI thread.
+        modelImportRunning = true
+        modelImportMessage = "Importing " + selected.size + " selected file(s)…"
         updateNodeStatus()
-        val summary = messages.joinToString("\n").take(2500)
-        Toast.makeText(this, "Installed $imported of " + selected.size + " selected model file(s).", Toast.LENGTH_LONG).show()
-        modelDetails.text = service.models.summary() + "\n\nIMPORT RESULTS\n" + summary
+        Thread({
+            val messages = mutableListOf<String>()
+            var imported = 0
+            selected.forEachIndexed { index, uri ->
+                val displayName = queryDisplayName(uri)
+                val targetName = when (displayName.lowercase(java.util.Locale.US)) {
+                    "yolo26n.tflite" -> "yolo26n.tflite"
+                    "functiongemma-270m.litertlm" -> "functiongemma-270m.litertlm"
+                    "ggml-tiny.en.bin" -> "ggml-tiny.en.bin"
+                    else -> null
+                }
+                if (targetName == null) {
+                    messages += "Skipped $displayName (unsupported filename)"
+                    return@forEachIndexed
+                }
+
+                handler.post {
+                    modelImportMessage = "Importing " + (index + 1) + "/" + selected.size + ": " + targetName
+                    updateNodeStatus()
+                }
+
+                val minimumBytes = if (targetName == "yolo26n.tflite") 1_000_000L else 10_000_000L
+                val destination = File(service.models.modelDirectory, targetName)
+                val temporary = File(service.models.modelDirectory, "$targetName.importing")
+                val backup = File(service.models.modelDirectory, "$targetName.previous")
+                try {
+                    // Recover a prior install if the app was closed during a replacement.
+                    if (!destination.exists() && backup.exists() && !backup.renameTo(destination)) {
+                        throw IllegalStateException("Could not recover the previously installed model")
+                    }
+                    temporary.delete()
+                    val input = contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Could not read selected file")
+                    input.use { source ->
+                        temporary.outputStream().buffered().use { output ->
+                            source.copyTo(output, 1024 * 1024)
+                            output.flush()
+                        }
+                    }
+                    if (temporary.length() <= minimumBytes) {
+                        throw IllegalStateException("File is too small (" + temporary.length() + " bytes); it may be incomplete")
+                    }
+
+                    if (backup.exists() && !backup.delete()) {
+                        throw IllegalStateException("Could not clear an old recovery file")
+                    }
+                    if (destination.exists() && !destination.renameTo(backup)) {
+                        throw IllegalStateException("Could not stage the existing model for replacement")
+                    }
+                    if (!temporary.renameTo(destination)) {
+                        if (backup.exists()) backup.renameTo(destination)
+                        throw IllegalStateException("Could not move the verified model file into place")
+                    }
+                    if (backup.exists()) backup.delete()
+                    imported++
+                    messages += "Installed $targetName (" + destination.length() + " bytes)"
+                } catch (e: Exception) {
+                    temporary.delete()
+                    if (!destination.exists() && backup.exists()) backup.renameTo(destination)
+                    messages += "Failed $targetName: " + (e.message ?: e.javaClass.simpleName)
+                }
+            }
+            val result = messages.joinToString("\n").ifBlank { "No supported model files were selected." }.take(2500)
+            handler.post {
+                modelImportRunning = false
+                modelImportMessage = result
+                updateNodeStatus()
+                Toast.makeText(this, "Installed " + imported + " of " + selected.size + " selected model file(s).", Toast.LENGTH_LONG).show()
+            }
+        }, "TankModelImport").start()
     }
 
     private fun queryDisplayName(uri: Uri): String {
@@ -241,7 +274,8 @@ class MainActivity : Activity() {
             appendLine("FRONT FRAME AVAILABLE: " + CameraFrameStore.available("front"))
             appendLine("ROUTE RECORDING: " + service.routes.isRecording())
         }
-        modelDetails.text = service.models.summary()
+        modelDetails.text = service.models.summary() +
+            (modelImportMessage?.let { "\n\nMODEL INSTALL\n" + it } ?: "")
     }
 
     private fun section(value: String) = text(value, 13, true, 0xFF20C5C2.toInt()).apply {
