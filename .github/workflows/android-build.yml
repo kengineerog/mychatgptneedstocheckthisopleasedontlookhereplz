@@ -30,6 +30,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # "tools" is a retired SDK package; only request platform-tools here.
+          # Install the exact current platform/build-tools packages in the next step.
 
       - name: Install Android SDK packages
         run: |
