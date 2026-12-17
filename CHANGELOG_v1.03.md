@@ -1,20 +1,28 @@
 # TankRobot v1.03
 
-## Camera reliability
-- Removed the forced landscape orientation from the Brain camera activity.
-- Added sensor/display-orientation correction for Camera2 and Camera1 preview paths.
-- Rear camera remains the first choice; if it cannot be opened, the Brain tries the front camera sequentially.
-- Added manual REAR / FRONT switching on the Redmi camera screen.
-- Camera frames are published to the matching rear/front MJPEG stream; the controller's local camera page can switch streams.
-- Front and rear cameras are not opened concurrently.
+## Controller steering
+- Corrected joystick horizontal steering polarity in both tablet apps. Pushing right now commands the physical left track faster and physical right track slower; pushing left does the opposite.
+- Added regression tests for both steering directions and forward-plus-steering output.
+- Slider channel mapping and ESP32 firmware are unchanged.
+
+## YOLO camera overlay
+- Added a cached presentation overlay on the Brain's MJPEG output with detection boxes, class labels and confidence percentages.
+- Overlay is only drawn onto a decoded copy used for streaming. Raw camera frames remain unchanged for YOLO input and route keyframe recording.
+- Overlay clears when YOLO stops, has no detections, or its results become stale.
+- The working v1.02 camera capture and relay implementation is preserved.
+
+## Model installation
+- Restored a multi-file local importer in Tank Brain for `yolo26n.tflite`, `functiongemma-270m.litertlm` and `ggml-tiny.en.bin`.
+- Added a model-install guide to BRAIN OPERATIONS on both controller apps.
+- Large model files are copied on a worker thread; failed replacement attempts preserve the previous installed model.
+- Existing Windows download/export/ADB push scripts remain available.
 
 ## Whisper
-- Kept whisper.cpp native integration as an explicit build option.
-- Build with `.\setup-whisper.ps1` followed by `.\build-apks.ps1 -Clean -RunTests -WithWhisper`.
-- Requires Android NDK 27.2.12479018, CMake 3.22.1, Git, and the Tiny English model file on the Redmi.
+- Local and CI native builds now use pinned whisper.cpp commit `c331e9ca30b539cb5104150cabd654b6d6cd011c`.
+- GitHub Actions installs Android NDK 27.2.12479018 and CMake 3.22.1, compiles the JNI backend, runs unit tests and uploads all three debug APKs.
+- On-device transcription still requires the `ggml-tiny.en.bin` weights and physical Redmi testing.
 
-## Compatibility and validation
-- All three APKs use versionName 1.03 and incremented version codes.
-- Controller protocol, ESP32 firmware, motor pin mapping, E-stop behavior and joystick control are unchanged.
-- Camera rotation and fallback require physical verification on the Redmi Note 7 Pro.
-- Whisper native compilation and on-device transcription require local build and device testing; they are not claimed as tested by source changes alone.
+## Compatibility / scope
+- All three apps use versionName 1.03 and versionCode 108.
+- Existing working camera capture path, ESP32 firmware, motor pin mapping, E-stop behavior and tablet-to-Brain protocol are unchanged.
+- CI compilation does not replace physical tests of camera orientation, YOLO output alignment, Whisper inference or motor direction.
