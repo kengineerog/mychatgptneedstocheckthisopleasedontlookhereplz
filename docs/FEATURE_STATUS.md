@@ -1,4 +1,4 @@
-# Feature status — v1.02
+# Feature status — v1.03
 
 | Area | Status in source | Notes |
 |---|---|---|
@@ -7,7 +7,7 @@
 | ESP32 bridge | Implemented in source | Requires the existing ESP32 firmware and local Wi-Fi link. |
 | E-stop/disarm UI | Implemented | Persistent rail; ESP32 remains authoritative. |
 | Camera viewer | Implemented in source | Tablet displays the Brain's local rear MJPEG stream. |
-| Rear camera capture | Implemented with fallback | Camera2 rear ID first, Camera1 rear fallback on preview request failure; needs Redmi hardware verification. |
+| Camera capture | Implemented with rotation and sequential fallback | Portrait-aware preview transform; rear-first, front fallback, and manual REAR/FRONT switching; needs Redmi hardware verification. |
 | Dual vertical sliders | Implemented | UI LEFT maps to physical RIGHT / Driver 1; UI RIGHT maps to physical LEFT / Driver 2. |
 | Joystick | Implemented | Tested differential mixer; parent ScrollView explicitly refuses interception during live joystick gestures. Multi-pointer and cancel-to-neutral paths included. |
 | Speed profiles | Implemented | ECO 40%, CRUISE 65%, HIGH 80%; these are output caps, not speed measurements. |
@@ -16,7 +16,7 @@
 | Model inventory | Implemented in source | Reports file presence and optional native Whisper availability. |
 | YOLO26n | Runtime integration in source | Tablet starts/stops inference on Brain; requires compatible LiteRT file and on-device benchmark. |
 | FunctionGemma | Runtime integration in source | Tablet loads/queries Brain-hosted LiteRT-LM; community-converted model, GPU preferred with CPU fallback. |
-| Whisper Tiny | Optional native integration | Tablet triggers Brain microphone capture; requires whisper.cpp native library and English model. |
+| Whisper Tiny | Native integration build option | Tablet triggers Brain microphone capture; requires whisper.cpp native library and English model. |
 | TTS | Implemented in source | Tablet can request speech from the Brain's selected Android TTS provider. |
 | Routes | Implemented in source | Tablet starts/stops/lists route logs and requests visual comparison; no odometry. |
 | IMU | Implemented in source | Tablet can request status and capture phone mount reference; sensor availability varies. |
