@@ -6,7 +6,7 @@
 | Tablet-first operator console | Implemented in source | Micromax primary; Moto backup. Redmi is the compute node. |
 | ESP32 bridge | Implemented in source | Requires the existing ESP32 firmware and local Wi-Fi link. |
 | E-stop/disarm UI | Implemented | Persistent rail; ESP32 remains authoritative. |
-| Camera viewer | Implemented in source | Tablet displays the Brain's local rear MJPEG stream; YOLO26 boxes, labels and confidence are overlaid when inference is running. |
+| Camera viewer | Implemented in source | Tablet displays the Brain's local rear MJPEG stream; YOLO26 boxes, labels and confidence are overlaid when inference is running. Compact chassis-relative IMU compass sits below the feed. |
 | Camera capture | Existing working v1.02 path preserved | Rear-camera capture path and source frames are unchanged; the MJPEG presentation copy can include YOLO annotations. |
 | Dual vertical sliders | Implemented | UI LEFT maps to physical RIGHT / Driver 1; UI RIGHT maps to physical LEFT / Driver 2. |
 | Joystick | Implemented | Tested differential mixer; parent ScrollView explicitly refuses interception during live joystick gestures. Multi-pointer and cancel-to-neutral paths included. |
@@ -19,9 +19,9 @@
 | Whisper Tiny | Native integration build option | Tablet triggers Brain microphone capture; requires whisper.cpp native library and English model. |
 | TTS | Implemented in source | Tablet can request speech from the Brain's selected Android TTS provider. |
 | Routes | Implemented in source | Tablet starts/stops/lists route logs and requests visual comparison; no odometry. |
-| IMU | Implemented in source | Tablet can request status and capture phone mount reference; sensor availability varies. |
+| IMU | Implemented in source | Tablet can request status, capture phone mount reference, and view the live chassis-relative heading indicator below the camera. Sensor availability varies. |
 | Drivetrain trim | Implemented in source | Tablet controls persistent 80–120% manual multipliers; no encoder feedback. |
-| Warning pulse | Implemented in source | Human confirmation on tablet; Brain flashlight pulse capped at 10 seconds. |
+| Warning pulse | Implemented in source | Human confirmation on tablet; full-screen slow amber warning pulse takes priority, pauses/releases camera, and pulses the camera torch where available. Maximum 10 seconds. |
 | Return guidance | Advisory only | Visual landmark matching; no autonomous route replay. |
 | Diagnostics | Implemented in source | Tablet can request Brain/ESP32/IMU/model inventory and system diagnostics. |
 
