@@ -11,8 +11,8 @@ android {
         minSdk = 23
         // Android 6.0 / API 23 target for Moto G 2nd generation.
         targetSdk = 28
-        versionCode = 107
-        versionName = "1.02"
+        versionCode = 108
+        versionName = "1.03"
     }
 
     compileOptions {
