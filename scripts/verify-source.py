@@ -183,6 +183,35 @@ for token in ("yolo26n.tflite", "functiongemma-270m.litertlm", "ggml-tiny.en.bin
     if token not in model_doc:
         errors.append(f"Model guide is missing {token}")
 
+# Mini compass is shown beneath the camera on both API-21/API-23 controller variants.
+compass = read("controller-app/src/main/java/com/tankrobot/controller/MiniCompassView.java")
+backup_compass = read("backup-controller/src/main/java/com/tankrobot/backup/MiniCompassView.java")
+compass_normalized = compass.replace("package com.tankrobot.controller;", "package PACKAGE;")
+backup_compass_normalized = backup_compass.replace("package com.tankrobot.backup;", "package PACKAGE;")
+if compass_normalized != backup_compass_normalized:
+    errors.append("Primary and backup mini compass implementations are not in parity")
+for relative in ("controller-app/src/main/java/com/tankrobot/controller/MainActivity.java",
+                 "backup-controller/src/main/java/com/tankrobot/backup/MainActivity.java"):
+    content = read(relative)
+    if "headingCompass = new MiniCompassView(this)" not in content or "headingCompass.setHeading(latestYaw, imuAvailable" not in content:
+        errors.append(f"{relative}: mini compass is not mounted below the camera or linked to IMU telemetry")
+
+# Warning display must take priority over camera capture and release the camera before torch pulses.
+warning = read("brain-app/src/main/java/com/tankrobot/brain/WarningManager.kt")
+warning_ui = read("brain-app/src/main/java/com/tankrobot/brain/WarningDisplayActivity.kt")
+brain_manifest = ET.parse(ROOT / "brain-app/src/main/AndroidManifest.xml").getroot()
+brain_activities = [a.attrib.get(ANDROID + "name") for a in brain_manifest.findall(".//activity")]
+if ".WarningDisplayActivity" not in brain_activities:
+    errors.append("WarningDisplayActivity is missing from the Brain manifest")
+for token in ("WarningDisplayActivity.show(context, message)", "handler.postDelayed(pulse, 550L)", "deadline = System.currentTimeMillis() + 10_000L"):
+    if token not in warning:
+        errors.append(f"WarningManager is missing camera-release/torch timing behavior: {token}")
+for token in ("FLAG_KEEP_SCREEN_ON", "startSlowScreenPulse", "duration = 1900L", "WarningDisplayActivity.dismiss()"):
+    if token not in warning_ui:
+        errors.append(f"Full-screen warning display is missing {token}")
+camera_activity = read("brain-app/src/main/java/com/tankrobot/brain/CameraPreviewActivity.kt")
+if "override fun onPause()" not in camera_activity or "closeAll()" not in camera_activity:
+    errors.append("Camera preview does not release the camera when the warning screen takes over")
 # Toolchain pins.
 build = read("build.gradle.kts")
 wrapper = read("gradle/wrapper/gradle-wrapper.properties")
@@ -205,6 +234,8 @@ print("PASS: tablet-to-Brain action protocol and all declared action handlers")
 print("PASS: joystick scroll interception, cancel and detach neutralization")
 print("PASS: existing raw rear-camera capture and Camera2/Camera1 fallback left unchanged")
 print("PASS: YOLO bounding-box overlay is rendered only on the cached MJPEG copy")
+print("PASS: primary/backup mini compass uses Brain IMU heading under camera")
+print("PASS: warning screen takes camera priority, releases camera, and pulses torch/display for <=10 s")
 print("PASS: Redmi multi-file model installer, tablet setup guide and PC ADB model workflow")
 print("PASS: Whisper JNI/CMake source and CI native-build configuration")
 print("PASS: v1.03 module versions and pinned Gradle/Kotlin toolchain")
