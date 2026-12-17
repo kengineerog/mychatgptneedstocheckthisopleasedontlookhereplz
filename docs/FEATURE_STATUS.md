@@ -2,30 +2,29 @@
 
 | Area | Status in source | Notes |
 |---|---|---|
-| Brain/controller pairing | Implemented | Single active controller owns drive authority. |
+| Brain/controller pairing | Implemented | One controller owns drive authority at a time. |
+| Tablet-first operator console | Implemented in source | Micromax primary; Moto backup. Redmi is the compute node. |
 | ESP32 bridge | Implemented in source | Requires the existing ESP32 firmware and local Wi-Fi link. |
-| E-stop/disarm UI | Improved | Persistent safety rail remains fixed above scrolling content. ESP32 remains authoritative. |
-| Camera-first field cockpit | Implemented in source | Responsive two-column layout on wide displays and vertical layout on narrow displays. |
-| Dual vertical sliders | Implemented in source | UI LEFT maps to physical RIGHT / Driver 1; UI RIGHT maps to physical LEFT / Driver 2. |
-| Joystick | Implemented in source | Differential mixer is factored into pure Java DriveMath. |
-| Speed profiles | Implemented in source | ECO 40%, CRUISE 65%, HIGH 80%; values remain output caps, not speed measurements. |
+| E-stop/disarm UI | Implemented | Persistent rail; ESP32 remains authoritative. |
+| Camera viewer | Implemented in source | Tablet displays the Brain's local rear MJPEG stream. |
+| Rear camera capture | Implemented with fallback | Camera2 rear ID first, Camera1 rear fallback on preview request failure; needs Redmi hardware verification. |
+| Dual vertical sliders | Implemented | UI LEFT maps to physical RIGHT / Driver 1; UI RIGHT maps to physical LEFT / Driver 2. |
+| Joystick | Implemented | Tested differential mixer; parent ScrollView explicitly refuses interception during live joystick gestures. Multi-pointer and cancel-to-neutral paths included. |
+| Speed profiles | Implemented | ECO 40%, CRUISE 65%, HIGH 80%; these are output caps, not speed measurements. |
 | Offline simulator | Added | No network client or motor-command path; demonstrates mixing and speed scaling. |
-| DriveMath tests | Added | JUnit tests cover neutral, forward, reverse, steering, clamping and speed scaling. |
-| Camera relay | Implemented in source | Camera2 concurrent capture depends on the Redmi HAL; actual frame rate must be measured on-device. |
-| IMU | Implemented in source | Device sensor availability and calibration state are device-dependent. |
-| Route recording | Implemented in source | Records IMU/controller data and available visual keyframes; no encoder odometry. |
-| Return guidance | Advisory only | Supervised visual landmark guidance; no autonomous route replay. |
-| YOLO26n | Runtime integration in source | Requires compatible model file and device runtime support; benchmark on Redmi. |
-| FunctionGemma | Runtime integration in source | Requires compatible LiteRT-LM model file; GPU preferred with CPU fallback; allowlisted high-level actions only. |
-| Whisper Tiny | Optional native integration | Requires whisper.cpp setup, NDK/CMake and model asset. |
-| Speech output | Device-provider fallback | Actual engine depends on Android TTS installation. |
-| Diagnostic export | Added | Shares a text report only when the user explicitly chooses a share target. |
+| Brain remote action protocol | Implemented in source | Tablet requests compute actions over the paired Brain TCP connection; result is returned as JSON. |
+| Model inventory | Implemented in source | Reports file presence and optional native Whisper availability. |
+| YOLO26n | Runtime integration in source | Tablet starts/stops inference on Brain; requires compatible LiteRT file and on-device benchmark. |
+| FunctionGemma | Runtime integration in source | Tablet loads/queries Brain-hosted LiteRT-LM; community-converted model, GPU preferred with CPU fallback. |
+| Whisper Tiny | Optional native integration | Tablet triggers Brain microphone capture; requires whisper.cpp native library and English model. |
+| TTS | Implemented in source | Tablet can request speech from the Brain's selected Android TTS provider. |
+| Routes | Implemented in source | Tablet starts/stops/lists route logs and requests visual comparison; no odometry. |
+| IMU | Implemented in source | Tablet can request status and capture phone mount reference; sensor availability varies. |
+| Drivetrain trim | Implemented in source | Tablet controls persistent 80–120% manual multipliers; no encoder feedback. |
+| Warning pulse | Implemented in source | Human confirmation on tablet; Brain flashlight pulse capped at 10 seconds. |
+| Return guidance | Advisory only | Visual landmark matching; no autonomous route replay. |
+| Diagnostics | Implemented in source | Tablet can request Brain/ESP32/IMU/model inventory and system diagnostics. |
 
-A source feature is not considered device-verified until tested on the Redmi, Micromax and Moto. The v1.02 controller redesign still requires a clean Android build and physical-device UI verification.
+## Verification status
 
-
-## v1.02 UI follow-up
-- Tank Brain mission-control navigation: implemented in source; the navigation buttons jump to safety/status, vision, AI, route and system sections.
-- Persistent Brain E-stop, disarm and reset-latch controls: implemented in source; reset leaves tracks disarmed.
-- Controller joystick gesture capture: implemented in both controller modules, including vertical-scroll interception prevention, multi-pointer handling and cancel-to-neutral.
-- Build/device verification for these follow-up changes: pending a clean Windows build and touch testing on the Micromax and Moto.
+The GitHub source was audited for protocol action symmetry, primary/backup controller parity, unique imports, camera rear selection and branch preservation. This is not a successful Android build or a physical-device test. Run the clean build/unit tests on Windows, then verify the actual Redmi, Micromax and Moto behavior.
