@@ -177,7 +177,7 @@ class MainActivity : Activity() {
         root.addView(button("INSTALL / REPLACE FUNCTIONGEMMA 270M MODEL") { chooseModel("functiongemma-270m.litertlm") })
         root.addView(button("INSTALL / REPLACE WHISPER TINY MODEL") { chooseModel("ggml-tiny.en.bin") })
         root.addView(button("LOAD FUNCTIONGEMMA") {
-            output.text = "Loading FunctionGemma on CPU. First load may take a little while…"
+            output.text = "Loading FunctionGemma (GPU preferred; CPU fallback if GPU initialization fails). First load may take a little while…"
             RobotService.current?.loadFunctionGemma { ok, message -> runOnUiThread { show((if (ok) "READY: " else "NOT READY: ") + message) } }
         })
         chatInput = EditText(this).apply { hint = "Ask Tank Brain a question…"; minLines = 2; setTextSize(14f) }
@@ -327,7 +327,7 @@ class MainActivity : Activity() {
         setPadding(0, 4, 0, 4)
     }
     private fun button(label: String, color: Int = 0xFF1769AA.toInt(), action: () -> Unit) = Button(this).apply {
-        text = label; isAllCaps = false; setTextColor(-1); minHeight = 48; minHeight = 48
+        text = label; isAllCaps = false; setTextColor(-1); minHeight = 48
         backgroundTintList = android.content.res.ColorStateList.valueOf(color)
         setOnClickListener { action() }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 5, 0, 5) }
