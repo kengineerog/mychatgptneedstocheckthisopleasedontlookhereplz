@@ -64,7 +64,9 @@ class RobotService : Service() {
         warnings = WarningManager(this)
         mjpegServer = MjpegServer(8766).also { it.start() }
         val code = (100000 + SecureRandom().nextInt(900000)).toString()
-        server = RobotServer(code, bridge, routes, driveCalibration) { clientState = it }
+        server = RobotServer(code, bridge, routes, driveCalibration,
+            { action, args, reply -> handleControllerAction(action, args, reply) }
+        ) { clientState = it }
         discovery = UdpDiscoveryServer(server)
         bridge.start()
         server.start()
@@ -89,6 +91,7 @@ class RobotService : Service() {
                 }
                 lastSystemDiagnostics = SystemDiagnostics.snapshot(this)
                 val extras = JSONObject().put("vision", visionState).put("diagnostics", lastSystemDiagnostics)
+                    .put("models", models.report()).put("routeRecording", routes.isRecording())
                     .put("cameras", JSONObject().put("frontAvailable", front != null).put("rearAvailable", rear != null))
                 server.broadcastStatus(snapshot, extras)
             } catch (_: Exception) { }
@@ -156,6 +159,68 @@ class RobotService : Service() {
             .put("reason", "Return-to-Home is visual guidance only; autonomous motion has not been validated")
         "pause_autonomy" -> { disarm(); JSONObject().put("ok", true).put("message", "Drive disarmed") }
         else -> JSONObject().put("ok", false).put("reason", "Action is not allowlisted")
+    }
+
+    /**
+     * Remote operator-console actions execute on the Brain. The tablet only sends intent;
+     * camera inference, model loading, audio capture, route storage and sensor reads stay here.
+     */
+    private fun handleControllerAction(action: String, args: JSONObject, reply: (JSONObject) -> Unit) {
+        try {
+            when (action) {
+                "model_status" -> reply(JSONObject().put("ok", true)
+                    .put("summary", models.summary()).put("inventory", models.report()))
+                "vision_start" -> {
+                    val started = vision.start()
+                    reply(JSONObject().put("ok", started).put("status", vision.status()))
+                }
+                "vision_stop" -> {
+                    vision.stop()
+                    reply(JSONObject().put("ok", true).put("status", vision.status()))
+                }
+                "vision_status" -> reply(JSONObject().put("ok", true).put("status", vision.status()))
+                "functiongemma_load" -> assistant.load { ok, message ->
+                    reply(JSONObject().put("ok", ok).put("message", message).put("status", assistant.status()))
+                }
+                "functiongemma_ask" -> assistant.ask(args.optString("text")) { answer ->
+                    reply(JSONObject().put("ok", true).put("answer", answer))
+                }
+                "whisper_transcribe" -> whisper.transcribe(8) { transcript ->
+                    reply(JSONObject().put("ok", !transcript.startsWith("Whisper:"))
+                        .put("transcript", transcript))
+                }
+                "tts_test" -> {
+                    val phrase = args.optString("text", "Tank Brain speech test. Motors remain disarmed.")
+                        .take(240).ifBlank { "Tank Brain speech test." }
+                    speech.speak(phrase)
+                    reply(JSONObject().put("ok", true).put("message", "Speech sent to the Brain's selected Android TTS engine"))
+                }
+                "imu_status" -> reply(JSONObject().put("ok", true).put("imu", imu.snapshot()))
+                "imu_calibrate_mount" -> {
+                    val ok = imu.calibrateMount()
+                    reply(JSONObject().put("ok", ok).put("imu", imu.snapshot()))
+                }
+                "route_start" -> reply(JSONObject().put("ok", true).put("file", startRoute()))
+                "route_stop" -> reply(JSONObject().put("ok", true).put("file", stopRoute())
+                    .put("recording", routes.isRecording()))
+                "route_list" -> {
+                    val files = org.json.JSONArray()
+                    routes.listRoutes().forEach { file ->
+                        files.put(JSONObject().put("name", file.name).put("bytes", file.length())
+                            .put("modifiedMs", file.lastModified()))
+                    }
+                    reply(JSONObject().put("ok", true).put("recording", routes.isRecording()).put("routes", files))
+                }
+                "route_compare" -> reply(visualRouteSummary().put("ok", true))
+                "system_diagnostics" -> reply(JSONObject().put("ok", true)
+                    .put("diagnostics", diagnosticStatus()).put("models", models.report())
+                    .put("imu", imu.snapshot()).put("esp32", bridge.status())
+                    .put("controller", server.controllerName()))
+                else -> reply(JSONObject().put("ok", false).put("reason", "Unsupported Brain action: $action"))
+            }
+        } catch (e: Exception) {
+            reply(JSONObject().put("ok", false).put("reason", e.message ?: e.javaClass.simpleName))
+        }
     }
 
     private fun acquireWakeLock() {
