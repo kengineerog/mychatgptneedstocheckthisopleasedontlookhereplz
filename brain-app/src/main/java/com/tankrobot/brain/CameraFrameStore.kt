@@ -70,7 +70,8 @@ object CameraFrameStore {
         if (cached != null && cached.frameTimestampMs == source.timestampMs &&
             cached.overlayRevision == state.revision) return cached.frame
 
-        val bitmap = BitmapFactory.decodeByteArray(source.jpeg, 0, source.jpeg.size) ?: return source
+        val decodeOptions = BitmapFactory.Options().apply { inMutable = true }
+        val bitmap = BitmapFactory.decodeByteArray(source.jpeg, 0, source.jpeg.size, decodeOptions) ?: return source
         try {
             val canvas = Canvas(bitmap)
             val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
