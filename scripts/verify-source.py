@@ -206,9 +206,11 @@ if ".WarningDisplayActivity" not in brain_activities:
 for token in ("WarningDisplayActivity.show(context, message)", "handler.postDelayed(pulse, 550L)", "deadline = System.currentTimeMillis() + 10_000L"):
     if token not in warning:
         errors.append(f"WarningManager is missing camera-release/torch timing behavior: {token}")
-for token in ("FLAG_KEEP_SCREEN_ON", "startSlowScreenPulse", "duration = 1900L", "WarningDisplayActivity.dismiss()"):
+for token in ("FLAG_KEEP_SCREEN_ON", "startSlowScreenPulse", "duration = 1900L"):
     if token not in warning_ui:
         errors.append(f"Full-screen warning display is missing {token}")
+if "WarningDisplayActivity.dismiss()" not in warning:
+    errors.append("WarningManager does not dismiss the full-screen warning Activity on stop")
 camera_activity = read("brain-app/src/main/java/com/tankrobot/brain/CameraPreviewActivity.kt")
 if "override fun onPause()" not in camera_activity or "closeAll()" not in camera_activity:
     errors.append("Camera preview does not release the camera when the warning screen takes over")
