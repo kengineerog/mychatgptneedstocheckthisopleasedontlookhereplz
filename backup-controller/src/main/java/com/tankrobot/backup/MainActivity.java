@@ -178,7 +178,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
 
         // Camera-first mission view.
         LinearLayout cameraCard = card();
-        cameraCard.addView(sectionHeader("LIVE CAMERA", "FRONT / REAR RELAY"));
+        cameraCard.addView(sectionHeader("REAR CAMERA", "BRAIN / MJPEG RELAY"));
         liveCameras = new WebView(this);
         WebSettings settings = liveCameras.getSettings();
         settings.setJavaScriptEnabled(false);
@@ -397,7 +397,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         brainOps.addView(button("APPROVE + PULSE BRAIN FLASHLIGHT (10 S)", 0xFF9A5A00, v ->
                 new AlertDialog.Builder(this)
                         .setTitle("Approve warning pulse")
-                        .setMessage("Send this warning to the Redmi and pulse its flashlight for up to 10 seconds?\\n\\n" + warningInput.getText().toString().trim())
+                        .setMessage("Send this warning to the Redmi and pulse its flashlight for up to 10 seconds?\n\n" + warningInput.getText().toString().trim())
                         .setNegativeButton("CANCEL", null)
                         .setPositiveButton("APPROVE", (dialog, which) ->
                                 requestBrain("warning_show", warningInput.getText().toString()))
@@ -666,8 +666,8 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                 if (calibration != null && brainRightTrim != null && brainLeftTrim != null) {
                     int right = (int)Math.round(calibration.optDouble("physicalRightGain", 1.0) * 100.0) - 80;
                     int left = (int)Math.round(calibration.optDouble("physicalLeftGain", 1.0) * 100.0) - 80;
-                    brainRightTrim.setProgress(Math.max(0, Math.min(40, right)));
-                    brainLeftTrim.setProgress(Math.max(0, Math.min(40, left)));
+                    if (!brainRightTrim.isPressed()) brainRightTrim.setProgress(Math.max(0, Math.min(40, right)));
+                    if (!brainLeftTrim.isPressed()) brainLeftTrim.setProgress(Math.max(0, Math.min(40, left)));
                 }
                 JSONObject models = value.optJSONObject("models");
                 String modelSummary = models == null ? "Model inventory not reported yet" :
