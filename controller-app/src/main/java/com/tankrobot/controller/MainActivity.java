@@ -47,6 +47,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     private RobotClient client;
     private EditText ipInput, codeInput;
     private TextView status, telemetry, leftLabel, rightLabel, speedLabel, aiSummary, cameraCaption;
+    private MiniCompassView headingCompass;
     private VerticalSeekBar leftSlider, rightSlider;
     private JoystickPad joystick;
     private WebView liveCameras;
@@ -191,6 +192,8 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         cameraCard.addView(liveCameras, new LinearLayout.LayoutParams(-1, dp(wide ? 330 : 230)));
         cameraCaption = text("CAMERA RELAY  •  WAITING FOR BRAIN", 10, true, MUTED);
         cameraCard.addView(cameraCaption);
+        headingCompass = new MiniCompassView(this);
+        cameraCard.addView(headingCompass, new LinearLayout.LayoutParams(-1, dp(66)));
         LinearLayout cameraActions = horizontal();
         cameraActions.addView(button("↻  REFRESH", 0xFF344B60, v -> {
             if (liveCameras != null) liveCameras.reload();
@@ -656,6 +659,9 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                 latestYaw = imu != null ? imu.optDouble("yawDeg", latestYaw) : latestYaw;
                 imuAvailable = imu != null && imu.optBoolean("available");
                 imuBiasReady = imu != null && imu.optBoolean("startupBiasCalibrated");
+                if (headingCompass != null) {
+                    headingCompass.setHeading(latestYaw, imuAvailable, imu != null && imu.optBoolean("calibrated"));
+                }
                 boolean espConnected = esp != null && esp.optBoolean("connected");
                 boolean estopActive = esp != null && esp.optBoolean("estop");
                 boolean rightArmed = esp != null && esp.optBoolean("armedRight");
