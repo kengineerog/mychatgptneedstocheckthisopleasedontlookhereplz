@@ -36,17 +36,15 @@ class MjpegServer(private val port: Int = 8766) {
             val first = input.readLine() ?: return
             while (true) { val line = input.readLine() ?: break; if (line.isEmpty()) break }
             val path = first.split(' ').getOrNull(1) ?: "/"
-            val route = path.substringBefore('?')
             val output = socket.getOutputStream()
-            if (route == "/" || route == "/index.html") {
-                // Query-string navigation works in legacy Android WebViews without JavaScript.
-                val selectedCamera = if (path.contains("camera=front")) "front" else "rear"
-                val html = """<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>Tank camera</title><style>*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#080e16;color:#eaf2f8;font:14px Arial,sans-serif}header{padding:12px 14px;background:#111c29;border-bottom:1px solid #26394c}header strong{color:#20c5c2;letter-spacing:1.2px}header small{display:block;color:#9cb0c2;margin-top:4px}nav{display:flex;gap:8px;margin-top:10px}nav a{display:inline-block;padding:9px 16px;background:#23374a;border:1px solid #3d5b75;border-radius:6px;color:#eaf2f8;text-decoration:none;font-weight:bold}main{padding:8px}img{display:block;width:100%;height:calc(100vh - 125px);min-height:240px;object-fit:contain;background:#03070b;border:1px solid #344253}</style></head><body><header><strong>TANK ROBOT / CAMERA</strong><small>Live feed relayed locally from the Redmi Brain</small><nav><a href='/?camera=rear'>REAR</a><a href='/?camera=front'>FRONT</a></nav></header><main><img src='/$selectedCamera.mjpg' alt='Selected camera stream'></main></body></html>""".toByteArray(StandardCharsets.UTF_8)
+            if (path == "/" || path == "/index.html") {
+                // Rear-only default: the Redmi is configured to open its back camera first.
+                val html = """<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>Tank rear camera</title><style>*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#080e16;color:#eaf2f8;font:14px Arial,sans-serif}header{padding:12px 14px;background:#111c29;border-bottom:1px solid #26394c}header strong{color:#20c5c2;letter-spacing:1.2px}header small{display:block;color:#9cb0c2;margin-top:4px}main{padding:8px}img{display:block;width:100%;height:calc(100vh - 94px);min-height:240px;object-fit:contain;background:#03070b;border:1px solid #344253}</style></head><body><header><strong>TANK ROBOT / REAR CAMERA</strong><small>Live feed relayed locally from the Redmi Brain</small></header><main><img src='/rear.mjpg' alt='Rear camera stream'></main></body></html>""".toByteArray(StandardCharsets.UTF_8)
                 output.write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${html.size}\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII))
                 output.write(html); output.flush()
                 return
             }
-            val camera = when (route) { "/front.mjpg" -> "front"; "/rear.mjpg" -> "rear"; else -> null }
+            val camera = when (path.substringBefore('?')) { "/front.mjpg" -> "front"; "/rear.mjpg" -> "rear"; else -> null }
             if (camera == null) {
                 output.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(StandardCharsets.US_ASCII)); output.flush(); return
             }
