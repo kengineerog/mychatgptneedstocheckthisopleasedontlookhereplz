@@ -21,6 +21,7 @@ class RobotServer(
     private val bridge: Esp32Bridge,
     private val routeRecorder: RouteRecorder,
     private val driveCalibration: DriveCalibration,
+    private val onBrainAction: (String, JSONObject, (JSONObject) -> Unit) -> Unit,
     private val onClientChanged: (String) -> Unit
 ) {
     companion object { const val PORT = 8765 }
@@ -160,6 +161,15 @@ class RobotServer(
                 val mode = cmd.optString("mode", "manual").take(20)
                 source.send(JSONObject().put("type", "mode_status").put("mode", mode)
                     .put("motionAllowed", mode == "manual" || mode == "assisted"))
+            }
+            "brain_action" -> {
+                val action = cmd.optString("action").take(48)
+                val args = cmd.optJSONObject("args") ?: JSONObject()
+                val requestId = cmd.optString("requestId").take(80)
+                onBrainAction(action, args) { result ->
+                    source.send(JSONObject().put("type", "brain_action_result")
+                        .put("action", action).put("requestId", requestId).put("result", result))
+                }
             }
             "ping" -> source.send(JSONObject().put("type", "pong"))
             else -> source.send(JSONObject().put("type", "warning").put("message", "Unknown command"))
