@@ -6,8 +6,8 @@ Model weights are not bundled in the source repository. They are large, separate
 
 | Destination filename | Model | Runtime | Notes |
 |---|---|---|---|
-| `yolo26n.tflite` | YOLO26n | LiteRT | Export FP32, 640×640, end-to-end. Brain attempts GPU, then CPU. |
-| `functiongemma-270m.litertlm` | FunctionGemma 270M | LiteRT-LM | Community-converted artifact, not an official Google LiteRT-LM release. Check its model card/license. |
+| `yolo26n.tflite` | YOLO26n | LiteRT | Export FP32, 640×640, end-to-end. Brain runs CPU-only to reserve Adreno 612 for camera/video. |
+| `functiongemma-270m.litertlm` | FunctionGemma 270M | LiteRT-LM | Community-converted artifact, not an official Google LiteRT-LM release. CPU backend; check its model card/license. |
 | `ggml-tiny.en.bin` | Whisper Tiny English | whisper.cpp | Requires JNI/native build; English-only. |
 
 ## Install models directly on the Redmi
@@ -48,7 +48,7 @@ Pair the Micromax controller with Tank Brain, then open **BRAIN OPERATIONS**:
 - **BRAIN PUSH-TO-TALK** records on the Redmi microphone and transcribes locally. It requires microphone permission and the optional native build.
 - **TEST BRAIN SPEAKER** sends TTS to the Redmi's selected Android text-to-speech engine.
 
-A model file being present does not guarantee its export tensor layout, runtime backend, GPU driver or memory use will be compatible with this phone. Check action results and diagnostics rather than assuming success.
+A model file being present does not guarantee its export tensor layout, runtime backend or memory use will be compatible with this phone. YOLO and FunctionGemma use CPU inference so the Adreno 612 remains available for camera/video work. Check action results and diagnostics rather than assuming success.
 
 ## Build Whisper into the Brain APK (required for transcription)
 
