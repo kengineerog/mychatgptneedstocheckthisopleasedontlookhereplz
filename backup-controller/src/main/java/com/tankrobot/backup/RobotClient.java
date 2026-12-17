@@ -146,6 +146,21 @@ public final class RobotClient {
         } catch (Exception ignored) { }
     }
 
+    public synchronized void sendBrainTrim(float physicalRightGain, float physicalLeftGain) {
+        if (!paired) return;
+        try {
+            JSONObject args = new JSONObject();
+            args.put("physicalRightGain", Math.max(0.80f, Math.min(1.20f, physicalRightGain)));
+            args.put("physicalLeftGain", Math.max(0.80f, Math.min(1.20f, physicalLeftGain)));
+            JSONObject request = new JSONObject();
+            request.put("type", "brain_action");
+            request.put("action", "drive_trim_set");
+            request.put("args", args);
+            request.put("requestId", "drive-trim-" + System.currentTimeMillis());
+            writeLine(request);
+        } catch (Exception ignored) { }
+    }
+
     public synchronized void sendMode(String mode) {
         if (!paired) return;
         try { writeLine(new JSONObject().put("type", "set_mode").put("mode", mode)); } catch (Exception ignored) { }
