@@ -20,6 +20,9 @@
 
 ## Final source audit corrections
 - Fixed the YOLO monitor lifecycle so stop/restart cancels its scheduled inference loop, stale model loads cannot reactivate it, and service destruction shuts down its worker.
+- Reopened available camera previews when the preview Activity resumes, invalidated stale asynchronous camera-open callbacks, and recycled each temporary TextureView bitmap after JPEG publication.
+- Queued Whisper native-model destruction behind any active transcription to prevent freeing its native context while inference is using it.
+- Updated controller screen labels, runtime inventory and the source-verification script to v1.01.6 / GPU-first FunctionGemma wording.
 - Updated the foreground-service notification and APK installer completion message to v1.01.6.
 - Corrected the model inventory text: FunctionGemma attempts GPU first and falls back to CPU.
 - Updated the current install/test guide and feature-status document to v1.01.6; explicitly historical v1.01.5 validation/test-plan documents remain labeled as historical records.
