@@ -19,6 +19,7 @@
 - Removed a duplicate `minHeight` assignment from the Brain button helper.
 
 ## Final source audit corrections
+- Fixed the YOLO monitor lifecycle so stop/restart cancels its scheduled inference loop, stale model loads cannot reactivate it, and service destruction shuts down its worker.
 - Updated the foreground-service notification and APK installer completion message to v1.01.6.
 - Corrected the model inventory text: FunctionGemma attempts GPU first and falls back to CPU.
 - Updated the current install/test guide and feature-status document to v1.01.6; explicitly historical v1.01.5 validation/test-plan documents remain labeled as historical records.
