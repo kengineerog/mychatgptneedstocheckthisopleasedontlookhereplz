@@ -51,7 +51,7 @@ class MjpegServer(private val port: Int = 8766) {
             output.write("HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Type: multipart/x-mixed-replace; boundary=frame\r\n\r\n".toByteArray(StandardCharsets.US_ASCII)); output.flush()
             var lastTimestamp = 0L
             while (running.get() && !socket.isClosed) {
-                val frame = CameraFrameStore.snapshot(camera)
+                val frame = CameraFrameStore.snapshotForStream(camera)
                 if (frame != null && frame.timestampMs != lastTimestamp) {
                     val header = "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.jpeg.size}\r\nX-Timestamp: ${frame.timestampMs}\r\n\r\n"
                     output.write(header.toByteArray(StandardCharsets.US_ASCII))
