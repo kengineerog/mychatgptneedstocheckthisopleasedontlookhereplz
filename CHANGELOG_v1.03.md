@@ -1,7 +1,7 @@
 # TankRobot v1.03
 
 ## Drivetrain output
-- Raised the firmware hard PWM ceiling from 120/255 to 150/255 (+25% available top output); the firmware remains the final limiter and the phone cannot exceed this cap.
+- Raised the ESP32 hard PWM ceiling from 120/255 to 150/255 (+25% available top output). The Brain now maps normalized tablet values (±100) into the 0–150 PWM range after trim; the ESP32 remains the final clamp.
 - Updated the tablet profiles to 40% ECO, 70% CRUISE and 100% HIGH; default profile is 70%.
 - Test the HIGH profile only with the robot on a clear, level surface and a supervised operator ready to stop it. Motor supply voltage and driver temperature still matter.
 
