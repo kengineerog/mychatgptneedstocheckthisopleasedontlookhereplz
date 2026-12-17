@@ -7,7 +7,7 @@ A tracked RC robot system with a tablet-first operator console, a Redmi onboard 
 - **Micromax CanvasTab P290 (Android 5.0.1 / API 21):** primary operator console. This is where the operator drives, views the camera, manages AI, controls routes, calibrates the robot, approves warnings and views diagnostics.
 - **Moto G (2nd generation / Android 6 / API 23):** backup operator console. It shares the same control and remote-feature UI as the Micromax.
 - **Redmi Note 7 Pro (Android 10 / API 29):** Tank Brain compute node. It hosts the local network services and executes camera capture/relay, YOLO inference, FunctionGemma, Whisper, TTS, IMU sampling, drivetrain calibration, warning-light pulse and route storage. Its UI includes node status, rear camera capture, and local model import.
-- **ESP32-S3:** motor-control firmware, watchdog and E-stop latch remain authoritative. v1.03 raises the firmware PWM ceiling from 120/255 to 150/255; pin mapping and E-stop behavior are unchanged.
+- **ESP32-S3:** motor-control firmware, watchdog and E-stop latch remain authoritative. v1.03 maps normalized controller output to a 0–150 PWM range (raised from 0–120); the Brain scales after trim and the ESP32 enforces the final 150/255 hard ceiling. Pin mapping and E-stop behavior are unchanged.
 
 The tablet sends high-level Brain actions over the existing newline-delimited TCP connection. Model execution, sensor reads and route-file operations remain on the Redmi. Motor safety remains on the ESP32; AI actions cannot arm tracks, clear E-stop or issue motor PWM.
 
