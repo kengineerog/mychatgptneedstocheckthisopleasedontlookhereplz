@@ -66,7 +66,7 @@ for module, package in (("controller-app", "controller"), ("backup-controller", 
     except (OSError, ET.ParseError) as exc:
         errors.append(f"{module}: {exc}")
 
-# Every v1.02 Android module advertises the same release identity.
+# Every v1.03 Android module advertises the same release identity.
 for module in ("brain-app", "controller-app", "backup-controller"):
     gradle = read(f"{module}/build.gradle.kts")
     if 'versionName = "1.03"' not in gradle:
@@ -118,10 +118,29 @@ if "frontView" in camera:
 if "/rear.mjpg" not in relay or "FRONT CAMERA</h3><img src='/front.mjpg'" in relay:
     errors.append("MJPEG landing page is missing its rear-first stream or exposes an invalid front embed")
 
-# The Redmi is explicitly described as a compute node and exposes the rear capture launcher.
+# The Redmi has an in-app multi-file model installer that writes the files consumed by ModelReadiness.
 brain_ui = read("brain-app/src/main/java/com/tankrobot/brain/MainActivity.kt")
-if "ONBOARD COMPUTE NODE" not in brain_ui or "START CAMERA STREAM" not in brain_ui:
-    errors.append("Tank Brain UI is not the simplified compute-node screen")
+for token in ("ONBOARD COMPUTE NODE", "START CAMERA STREAM", "IMPORT / INSTALL MODEL FILES",
+              "Intent.ACTION_OPEN_DOCUMENT", "Intent.EXTRA_ALLOW_MULTIPLE",
+              "yolo26n.tflite", "functiongemma-270m.litertlm", "ggml-tiny.en.bin",
+              "REQUEST_MODEL_IMPORT", "modelDirectory"):
+    if token not in brain_ui:
+        errors.append(f"Tank Brain model/camera UI is missing {token}")
+
+# The tablet makes model installation discoverable and documents both install paths.
+if "MODEL INSTALL / SETUP GUIDE" not in controller or "scripts/push-models.ps1" not in controller:
+    errors.append("Tablet Brain Operations is missing the model installation guide")
+
+# Native Whisper must be present and CI must compile it.
+for relative in ("setup-whisper.ps1", "brain-app/src/main/cpp/CMakeLists.txt",
+                 "brain-app/src/main/cpp/whisper_jni.cpp", "brain-app/src/main/cpp/whisper_stub.cpp"):
+    if not (ROOT / relative).is_file():
+        errors.append(f"Missing Whisper native build file: {relative}")
+workflow = read(".github/workflows/android-build.yml")
+for token in ("ndk;27.2.12479018", "cmake;3.22.1", "ggml-org/whisper.cpp", "-PwithWhisperNative=true",
+              "tankrobot-v1.03-debug-apks-with-whisper"):
+    if token not in workflow:
+        errors.append(f"CI workflow is missing native Whisper validation step: {token}")
 
 # The model download/export/push workflow must be documented and available.
 for relative in ("scripts/setup-models.ps1", "scripts/export-yolo26n.ps1", "scripts/push-models.ps1"):
@@ -153,7 +172,8 @@ print("PASS: primary/backup controller UI, client and joystick source parity")
 print("PASS: tablet-to-Brain action protocol and all declared action handlers")
 print("PASS: joystick scroll interception, cancel and detach neutralization")
 print("PASS: portrait camera rotation, rear-first/front fallback selection and selectable MJPEG relay")
-print("PASS: model download/export/push scripts and documentation")
-print("PASS: v1.02 module versions and pinned Gradle/Kotlin toolchain")
+print("PASS: Redmi multi-file model installer, tablet setup guide and PC ADB model workflow")
+print("PASS: Whisper JNI/CMake source and CI native-build configuration")
+print("PASS: v1.03 module versions and pinned Gradle/Kotlin toolchain")
 print("NOTE: this is a structural audit, not a Kotlin/Java compile.")
 print("NOTE: run .\\build-apks.ps1 -Clean -RunTests for the Android build and JUnit suite.")
