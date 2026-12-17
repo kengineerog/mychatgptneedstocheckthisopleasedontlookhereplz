@@ -118,7 +118,7 @@ class MainActivity : Activity() {
 
         fun addSection(key: String, title: String) {
             val heading = section(title)
-            sectionAnchors[key] = heading
+            if (!sectionAnchors.containsKey(key)) sectionAnchors[key] = heading
             root.addView(heading)
         }
 
