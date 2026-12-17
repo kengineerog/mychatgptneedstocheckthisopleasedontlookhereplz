@@ -4,13 +4,16 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.ImageFormat
+import android.graphics.Rect
+import android.graphics.YuvImage
+import android.hardware.Camera
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -18,30 +21,38 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.Surface
 import android.view.TextureView
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import android.util.Range
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 
+/**
+ * Rear-camera-first preview for the Redmi Brain.
+ * Opens only the rear-facing camera. Camera2 is preferred; Camera1 is a fallback
+ * for vendor HALs that expose a camera but reject Camera2 repeating requests.
+ */
 class CameraPreviewActivity : Activity() {
     private lateinit var cameraManager: CameraManager
-    private lateinit var backView: TextureView
-    private lateinit var frontView: TextureView
+    private lateinit var preview: TextureView
     private lateinit var info: TextView
-    private var backId: String? = null
-    private var frontId: String? = null
-    private var allowedIds: Set<String>? = null
+    private var rearCameraId: String? = null
+    private var rearLegacyIndex = -1
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
 
-    private val cameraLock = Any()
-    private val devices = mutableMapOf<String, CameraDevice>()
-    private val sessions = mutableMapOf<String, CameraCaptureSession>()
-    private val surfaces = mutableMapOf<String, Surface>()
-    private val opening = mutableSetOf<String>()
-    private val openGeneration = mutableMapOf<String, Int>()
-    private val lastFrameAt = mutableMapOf<String, Long>()
+    private val lock = Any()
+    private var camera2Device: CameraDevice? = null
+    private var camera2Session: CameraCaptureSession? = null
+    private var camera2Surface: Surface? = null
+    private var legacyCamera: Camera? = null
+    private var opening = false
+    private var generation = 0
     @Volatile private var resumed = false
+    private val publishing = AtomicBoolean(false)
+    private var lastFrameAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,136 +62,140 @@ class CameraPreviewActivity : Activity() {
             return
         }
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        thread = HandlerThread("TankCameraPreview").also { it.start() }
+        thread = HandlerThread("TankRearCamera").also { it.start() }
         handler = Handler(thread!!.looper)
         buildUi()
-        inspectAndStart()
+        inspectRearCamera()
     }
 
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(10, 10, 10, 10)
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(0xFF05090E.toInt())
         }
         info = TextView(this).apply {
-            text = "Checking camera support…"
-            setTextColor(Color.WHITE)
-            textSize = 14f
+            text = "Finding rear camera…"
+            setTextColor(0xFFEAF2F8.toInt())
+            textSize = 13f
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 8, 8, 8)
+            setPadding(10, 10, 10, 10)
         }
         root.addView(info, LinearLayout.LayoutParams(-1, -2))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        backView = TextureView(this)
-        frontView = TextureView(this)
-        row.addView(backView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        row.addView(frontView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        root.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
+        preview = TextureView(this)
+        root.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controls.addView(Button(this).apply {
+            text = "RETRY REAR CAMERA"
+            setOnClickListener { closeAll(); startRearPreview() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(Button(this).apply {
+            text = "CLOSE"
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(controls)
         setContentView(root)
-    }
 
-    private fun inspectAndStart() {
-        try {
-            for (id in cameraManager.cameraIdList) {
-                val facing = cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING)
-                if (facing == CameraCharacteristics.LENS_FACING_BACK && backId == null) backId = id
-                if (facing == CameraCharacteristics.LENS_FACING_FRONT && frontId == null) frontId = id
-            }
-            val back = backId
-            val front = frontId
-            if (back == null || front == null) {
-                info.text = "A front/rear camera pair was not found. Back=${back ?: "missing"}, front=${front ?: "missing"}."
-                return
-            }
-            if (Build.VERSION.SDK_INT >= 30) {
-                val pairSupported = cameraManager.concurrentCameraIds.any { set -> set.contains(back) && set.contains(front) }
-                if (!pairSupported) {
-                    allowedIds = setOf(back)
-                    info.text = "The camera HAL does not advertise simultaneous front + rear capture. Showing rear camera only; this is a device capability limit, not an app setting."
-                } else {
-                    allowedIds = setOf(back, front)
-                    info.text = "Front + rear concurrent capture is advertised. Preview resolution is limited to 640×480 to reduce heat and load."
-                }
-            } else {
-                // API 29 has no public concurrent-camera pair query. Attempt both; the HAL may reject the second.
-                allowedIds = setOf(back, front)
-                info.text = "Android 10 has no public concurrent-camera query. Attempting front + rear; the camera HAL may reject one stream."
-            }
-            attach(backView, back)
-            attach(frontView, front)
-        } catch (e: Exception) {
-            info.text = "Camera inspection failed: ${e.message}"
-        }
-    }
-
-    private fun attach(view: TextureView, cameraId: String) {
-        view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+        preview.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
-                if (allowedIds?.contains(cameraId) == true) openCamera(cameraId, view)
-                else view.setBackgroundColor(0xFF263238.toInt())
+                startRearPreview()
             }
-
             override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) = Unit
-
             override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
-                closeCamera(cameraId)
+                closeAll()
                 return true
             }
-
             override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {
                 val now = SystemClock.elapsedRealtime()
-                val previous = synchronized(cameraLock) { lastFrameAt[cameraId] ?: 0L }
-                if (now - previous < 125L) return
-                synchronized(cameraLock) { lastFrameAt[cameraId] = now }
-
-                val frameBitmap = view.bitmap ?: return
-                val key = if (cameraId == backId) "rear" else "front"
-                try {
-                    CameraFrameStore.publish(key, frameBitmap)
-                } catch (_: Exception) {
-                    // A frame can become unavailable while the activity is being paused.
-                } finally {
-                    if (!frameBitmap.isRecycled) frameBitmap.recycle()
+                if (now - lastFrameAt < 180L || !publishing.compareAndSet(false, true)) return
+                lastFrameAt = now
+                val snapshot = try { preview.bitmap } catch (_: Exception) { null }
+                if (snapshot == null) {
+                    publishing.set(false)
+                    return
+                }
+                handler?.post {
+                    try {
+                        CameraFrameStore.publish("rear", snapshot)
+                    } catch (_: Exception) {
+                    } finally {
+                        if (!snapshot.isRecycled) snapshot.recycle()
+                        publishing.set(false)
+                    }
+                } ?: run {
+                    if (!snapshot.isRecycled) snapshot.recycle()
+                    publishing.set(false)
                 }
             }
         }
-        if (view.isAvailable && allowedIds?.contains(cameraId) == true) openCamera(cameraId, view)
     }
 
-    private fun openCamera(cameraId: String, view: TextureView) {
-        val attempt = synchronized(cameraLock) {
-            if (!resumed || devices.containsKey(cameraId) || !opening.add(cameraId)) return
-            val next = (openGeneration[cameraId] ?: 0) + 1
-            openGeneration[cameraId] = next
-            next
+    private fun inspectRearCamera() {
+        val descriptions = mutableListOf<String>()
+        try {
+            cameraManager.cameraIdList.forEach { id ->
+                val characteristics = cameraManager.getCameraCharacteristics(id)
+                val facing = characteristics.get(CameraCharacteristics.LENS_FACING)
+                val label = when (facing) {
+                    CameraCharacteristics.LENS_FACING_BACK -> "BACK"
+                    CameraCharacteristics.LENS_FACING_FRONT -> "FRONT"
+                    CameraCharacteristics.LENS_FACING_EXTERNAL -> "EXTERNAL"
+                    else -> "UNKNOWN"
+                }
+                descriptions += "ID " + id + "=" + label
+                if (facing == CameraCharacteristics.LENS_FACING_BACK && rearCameraId == null) rearCameraId = id
+            }
+        } catch (e: Exception) {
+            info.text = "Camera enumeration failed: " + e.message
+            return
         }
 
         try {
-            val texture = view.surfaceTexture
+            for (index in 0 until Camera.getNumberOfCameras()) {
+                val cameraInfo = Camera.CameraInfo()
+                Camera.getCameraInfo(index, cameraInfo)
+                if (cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_BACK && rearLegacyIndex < 0) {
+                    rearLegacyIndex = index
+                }
+            }
+        } catch (_: Exception) { }
+
+        if (rearCameraId == null && rearLegacyIndex < 0) {
+            info.text = "No rear-facing camera reported. Camera IDs: " + descriptions.joinToString()
+            return
+        }
+        info.text = "REAR CAMERA ONLY • " + descriptions.joinToString()
+        if (preview.isAvailable && resumed) startRearPreview()
+    }
+
+    private fun startRearPreview() {
+        if (!resumed || !preview.isAvailable) return
+        val id = rearCameraId
+        if (id == null) {
+            startLegacyRearPreview("Camera2 has no rear ID.")
+            return
+        }
+        val attempt = synchronized(lock) {
+            if (opening || camera2Device != null || legacyCamera != null) return
+            opening = true
+            ++generation
+        }
+        try {
+            val texture = preview.surfaceTexture
             if (texture == null) {
-                closeCamera(cameraId)
+                synchronized(lock) { opening = false }
                 return
             }
             texture.setDefaultBufferSize(640, 480)
             val surface = Surface(texture)
-            synchronized(cameraLock) {
-                if (!resumed || openGeneration[cameraId] != attempt) {
-                    opening.remove(cameraId)
-                    surface.release()
-                    return
-                }
-                surfaces[cameraId] = surface
-            }
+            synchronized(lock) { camera2Surface = surface }
 
-            cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
+            cameraManager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
-                    val accepted = synchronized(cameraLock) {
-                        opening.remove(cameraId)
-                        if (!resumed || openGeneration[cameraId] != attempt) {
-                            false
-                        } else {
-                            devices[cameraId] = camera
+                    val accepted = synchronized(lock) {
+                        opening = false
+                        if (!resumed || generation != attempt) false else {
+                            camera2Device = camera
                             true
                         }
                     }
@@ -188,23 +203,17 @@ class CameraPreviewActivity : Activity() {
                         camera.close()
                         return
                     }
-
                     try {
                         val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
                         request.addTarget(surface)
                         request.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-                        val ranges = cameraManager.getCameraCharacteristics(cameraId)
-                            .get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-                        val chosen = ranges?.filter { it.upper <= 30 }?.maxByOrNull { it.upper }
-                        if (chosen != null) request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, chosen)
-
+                        // No optional FPS/AE keys: keep the preview request minimal for older HALs.
                         camera.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
                             override fun onConfigured(session: CameraCaptureSession) {
-                                val acceptedSession = synchronized(cameraLock) {
-                                    if (!resumed || openGeneration[cameraId] != attempt || devices[cameraId] !== camera) {
-                                        false
-                                    } else {
-                                        sessions[cameraId] = session
+                                val acceptedSession = synchronized(lock) {
+                                    if (!resumed || generation != attempt || camera2Device !== camera) false
+                                    else {
+                                        camera2Session = session
                                         true
                                     }
                                 }
@@ -214,98 +223,141 @@ class CameraPreviewActivity : Activity() {
                                 }
                                 try {
                                     session.setRepeatingRequest(request.build(), null, handler)
+                                    runOnUiThread { info.text = "REAR CAMERA LIVE • Camera2 ID " + id + " • front camera disabled" }
                                 } catch (e: Exception) {
-                                    runOnUiThread { info.text = "Preview request failed for camera $cameraId: ${e.message}" }
-                                    closeCamera(cameraId)
+                                    fallbackToLegacy(attempt, "Camera2 repeating request rejected: " + e.message)
                                 }
                             }
 
                             override fun onConfigureFailed(session: CameraCaptureSession) {
                                 session.close()
-                                closeCameraIfCurrent(cameraId, attempt)
-                                runOnUiThread {
-                                    info.text = "Camera $cameraId session configuration failed; simultaneous preview may not be supported."
-                                }
+                                fallbackToLegacy(attempt, "Camera2 session configuration failed.")
                             }
                         }, handler)
                     } catch (e: Exception) {
-                        closeCameraIfCurrent(cameraId, attempt)
-                        runOnUiThread { info.text = "Could not start camera $cameraId: ${e.message}" }
+                        fallbackToLegacy(attempt, "Camera2 preview setup failed: " + e.message)
                     }
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
                     camera.close()
-                    closeCameraIfCurrent(cameraId, attempt)
-                    runOnUiThread {
-                        info.text = "Camera $cameraId disconnected. The device may not support both streams concurrently."
-                    }
+                    fallbackToLegacy(attempt, "Camera2 disconnected.")
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
                     camera.close()
-                    closeCameraIfCurrent(cameraId, attempt)
-                    runOnUiThread { info.text = "Camera $cameraId failed (error $error). Concurrent capture may be unsupported." }
+                    fallbackToLegacy(attempt, "Camera2 error " + error + ".")
                 }
             }, handler)
         } catch (e: Exception) {
-            closeCameraIfCurrent(cameraId, attempt)
-            info.text = "Could not open camera $cameraId: ${e.message}"
+            fallbackToLegacy(attempt, "Could not open Camera2: " + e.message)
         }
     }
 
-    private fun closeCameraIfCurrent(cameraId: String, attempt: Int) {
-        val toClose = synchronized(cameraLock) {
-            if (openGeneration[cameraId] != attempt) {
-                null
-            } else {
-                openGeneration[cameraId] = attempt + 1
-                opening.remove(cameraId)
-                Triple(sessions.remove(cameraId), devices.remove(cameraId), surfaces.remove(cameraId))
-            }
-        } ?: return
-        releaseCameraResources(toClose)
-    }
-
-    private fun closeCamera(cameraId: String) {
-        val toClose = synchronized(cameraLock) {
-            openGeneration[cameraId] = (openGeneration[cameraId] ?: 0) + 1
-            opening.remove(cameraId)
-            Triple(sessions.remove(cameraId), devices.remove(cameraId), surfaces.remove(cameraId))
+    private fun fallbackToLegacy(attempt: Int, reason: String) {
+        val resources = synchronized(lock) {
+            if (generation != attempt || !resumed) return
+            opening = true
+            val result = Triple(camera2Session, camera2Device, camera2Surface)
+            camera2Session = null
+            camera2Device = null
+            camera2Surface = null
+            result
         }
-        releaseCameraResources(toClose)
-    }
-
-    private fun releaseCameraResources(resources: Triple<CameraCaptureSession?, CameraDevice?, Surface?>) {
         try { resources.first?.close() } catch (_: Exception) { }
         try { resources.second?.close() } catch (_: Exception) { }
         try { resources.third?.release() } catch (_: Exception) { }
+
+        if (rearLegacyIndex < 0) {
+            synchronized(lock) { if (generation == attempt) opening = false }
+            runOnUiThread { info.text = reason + " No Camera1 rear fallback is available." }
+            return
+        }
+        startLegacyRearPreview(reason, attempt)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startLegacyRearPreview(reason: String, currentGeneration: Int? = null) {
+        val attempt = currentGeneration ?: synchronized(lock) {
+            if (!resumed || !preview.isAvailable || opening || legacyCamera != null) return
+            opening = true
+            ++generation
+        }
+        val index = rearLegacyIndex
+        handler?.post {
+            var camera: Camera? = null
+            try {
+                val texture = preview.surfaceTexture ?: throw IllegalStateException("Preview surface is unavailable")
+                texture.setDefaultBufferSize(640, 480)
+                camera = Camera.open(index) ?: throw IllegalStateException("Camera1 could not open rear camera index " + index)
+                val parameters = camera.parameters
+                val sizes = parameters.supportedPreviewSizes.orEmpty()
+                val selected = sizes.minByOrNull { abs(it.width - 640) + abs(it.height - 480) }
+                if (selected != null) parameters.setPreviewSize(selected.width, selected.height)
+                parameters.previewFormat = ImageFormat.NV21
+                camera.parameters = parameters
+                camera.setPreviewTexture(texture)
+
+                val accepted = synchronized(lock) {
+                    if (!resumed || generation != attempt) false else {
+                        legacyCamera = camera
+                        opening = false
+                        true
+                    }
+                }
+                if (!accepted) {
+                    camera.release()
+                    return@post
+                }
+                camera.startPreview()
+                runOnUiThread { info.text = "REAR CAMERA LIVE • Camera1 compatibility fallback • " + reason }
+            } catch (e: Exception) {
+                try { camera?.setPreviewCallback(null) } catch (_: Exception) { }
+                try { camera?.release() } catch (_: Exception) { }
+                synchronized(lock) { if (generation == attempt) opening = false }
+                runOnUiThread { info.text = reason + " Camera1 fallback failed: " + e.message }
+            }
+        } ?: run {
+            synchronized(lock) { if (generation == attempt) opening = false }
+            info.text = reason + " Camera thread is unavailable."
+        }
+    }
+
+    private fun closeAll() {
+        val resources = synchronized(lock) {
+            ++generation
+            opening = false
+            val cameraResources = Triple(camera2Session, camera2Device, camera2Surface)
+            camera2Session = null
+            camera2Device = null
+            camera2Surface = null
+            val legacy = legacyCamera
+            legacyCamera = null
+            Pair(cameraResources, legacy)
+        }
+        try { resources.first.first?.close() } catch (_: Exception) { }
+        try { resources.first.second?.close() } catch (_: Exception) { }
+        try { resources.first.third?.release() } catch (_: Exception) { }
+        try { resources.second?.setPreviewCallback(null) } catch (_: Exception) { }
+        try { resources.second?.stopPreview() } catch (_: Exception) { }
+        try { resources.second?.release() } catch (_: Exception) { }
     }
 
     override fun onResume() {
         super.onResume()
         resumed = true
-        val back = backId
-        if (::backView.isInitialized && backView.isAvailable && back != null && allowedIds?.contains(back) == true) {
-            openCamera(back, backView)
-        }
-        val front = frontId
-        if (::frontView.isInitialized && frontView.isAvailable && front != null && allowedIds?.contains(front) == true) {
-            openCamera(front, frontView)
-        }
+        if (::preview.isInitialized && preview.isAvailable) startRearPreview()
     }
 
     override fun onPause() {
         resumed = false
-        val ids = synchronized(cameraLock) { (devices.keys + opening + surfaces.keys).toSet() }
-        ids.forEach { closeCamera(it) }
+        closeAll()
         super.onPause()
     }
 
     override fun onDestroy() {
         resumed = false
-        val ids = synchronized(cameraLock) { (devices.keys + opening + surfaces.keys).toSet() }
-        ids.forEach { closeCamera(it) }
+        closeAll()
         thread?.quitSafely()
         thread = null
         handler = null
