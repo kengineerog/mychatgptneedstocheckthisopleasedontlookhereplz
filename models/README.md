@@ -59,7 +59,7 @@ Whisper model weights alone are insufficient. From the repository root, run the 
 .\build-apks.ps1 -Clean -RunTests -WithWhisper
 ```
 
-The exact native dependencies/toolchain are documented by the setup script and whisper.cpp source. Keep the ordinary build path available if the native dependency setup fails.
+The local setup script and GitHub Actions both pin whisper.cpp to commit `c331e9ca30b539cb5104150cabd654b6d6cd011c` for reproducible builds. The ordinary build path remains available without Whisper using the default build command, but transcription will not be available in that APK.
 
 ## Sources and licensing
 
@@ -67,6 +67,10 @@ The exact native dependencies/toolchain are documented by the setup script and w
 - FunctionGemma 270M community LiteRT-LM conversion: https://huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM
 - Whisper.cpp Android/native instructions: https://github.com/ggml-org/whisper.cpp/tree/master/examples
 - Whisper Tiny English pinned model: https://huggingface.co/ggerganov/whisper.cpp/resolve/0b364b566045a405be7225ee1e415a073e04da77/ggml-tiny.en.bin
+
+## YOLO camera overlay
+
+When **LOAD YOLO26n** succeeds on the tablet, the Brain's rear MJPEG stream includes detection boxes, class names and confidence percentages. The overlay is rendered on a separate cached copy of each frame. The camera capture frame used by YOLO and route recording remains untouched. Stopping YOLO clears the overlay; detections also disappear automatically if they become stale.
 
 ## Phonon TTS
 
