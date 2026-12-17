@@ -10,6 +10,12 @@ Model weights are not bundled in the source repository. They are large, separate
 | `functiongemma-270m.litertlm` | FunctionGemma 270M | LiteRT-LM | Community-converted artifact, not an official Google LiteRT-LM release. Check its model card/license. |
 | `ggml-tiny.en.bin` | Whisper Tiny English | whisper.cpp | Requires optional JNI/native build; English-only. |
 
+## Install models directly on the Redmi
+
+Open **Tank Brain → IMPORT / INSTALL MODEL FILES**. Select one or more local files with these exact names. The app copies each file into its app model directory and refreshes the inventory. Unsupported names and undersized/incomplete files are skipped; an existing model is preserved if replacement fails.
+
+The Micromax/Moto operator console has **BRAIN OPERATIONS → MODEL INSTALL / SETUP GUIDE** with these directions.
+
 ## Download, export and push from Windows
 
 Run these commands from the repository root:
