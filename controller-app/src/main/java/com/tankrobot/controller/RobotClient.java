@@ -131,6 +131,21 @@ public final class RobotClient {
         } catch (Exception ignored) { }
     }
 
+    /** Sends a request for work to be executed by the onboard Brain, never by this tablet. */
+    public synchronized void sendBrainAction(String action, String text) {
+        if (!paired) return;
+        try {
+            JSONObject args = new JSONObject();
+            if (text != null && !text.trim().isEmpty()) args.put("text", text.trim().substring(0, Math.min(1500, text.trim().length())));
+            JSONObject request = new JSONObject();
+            request.put("type", "brain_action");
+            request.put("action", action);
+            request.put("args", args);
+            request.put("requestId", action + "-" + System.currentTimeMillis());
+            writeLine(request);
+        } catch (Exception ignored) { }
+    }
+
     public synchronized void sendMode(String mode) {
         if (!paired) return;
         try { writeLine(new JSONObject().put("type", "set_mode").put("mode", mode)); } catch (Exception ignored) { }
