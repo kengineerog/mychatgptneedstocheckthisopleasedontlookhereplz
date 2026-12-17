@@ -25,3 +25,11 @@
 - Source and GitHub consistency review performed.
 - A full Android build and unit-test run for v1.02 has not yet been performed. Run ` .\\build-apks.ps1 -Clean -RunTests ` on the Windows build machine.
 - Verify camera relay, landscape/portrait rendering, touch controls, app-pause disarm and actual device behavior before operating the robot.
+
+
+## v1.02 follow-up cockpit pass
+- Added fixed-touch joystick gesture capture to both controller apps so vertical steering drags are not intercepted by the parent scrolling page.
+- Added active-pointer tracking, pointer handoff, cancellation-to-neutral and detach cleanup.
+- Updated Tank Brain branding and diagnostic report version to v1.02.
+- Added quick-jump navigation for status/safety, vision, AI, route and system tools.
+- Added a persistent Brain safety-rail reset-latch action; reset never arms the tracks.
