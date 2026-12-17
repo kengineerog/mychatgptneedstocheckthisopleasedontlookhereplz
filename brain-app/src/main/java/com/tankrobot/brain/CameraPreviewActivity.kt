@@ -179,7 +179,9 @@ class CameraPreviewActivity : Activity() {
         val attempt = synchronized(lock) {
             if (opening || camera2Device != null || legacyCamera != null) return
             opening = true
-            ++generation.also { fallbackGeneration = -1 }
+            val nextAttempt = ++generation
+            fallbackGeneration = -1
+            nextAttempt
         }
         try {
             val texture = preview.surfaceTexture
