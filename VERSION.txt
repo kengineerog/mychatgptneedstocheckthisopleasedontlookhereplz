@@ -1,3 +1,3 @@
 TankRobot v1.03
-Build line: v1.02
-Portrait-corrected camera preview with sequential front-camera fallback and Whisper-enabled native build path. Controller and ESP32 safety behavior remain unchanged.
+Build line: v1.03
+Restored in-app model installer, Whisper native build validation, corrected joystick steering polarity, and YOLO detection overlay on the MJPEG presentation stream. Existing camera capture and ESP32 safety behavior remain unchanged.
