@@ -104,6 +104,11 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         safety.addView(estop, new LinearLayout.LayoutParams(0, dp(52), 1.25f));
         Button disarm = button("DISARM", 0xFF35485B, v -> releaseAndDisarm());
         safety.addView(disarm, weighted(1f, dp(52)));
+        Button resetLatch = button("RESET LATCH", AMBER, v -> {
+            if (client != null) client.send("reset_estop");
+            toast("E-stop reset requested; tracks remain disarmed");
+        });
+        safety.addView(resetLatch, weighted(1f, dp(52)));
         page.addView(safety, matchWrap());
 
         ScrollView scroll = new ScrollView(this);
@@ -271,6 +276,10 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         aiSummary.setPadding(dp(10), dp(10), dp(10), dp(10));
         aiSummary.setBackground(roundRect(0xFF0D1722, LINE, 8));
         aiCard.addView(aiSummary);
+        aiCard.addView(button("MANUAL MODE", BLUE, v -> {
+            client.sendMode("manual");
+            toast("Manual mode selected");
+        }));
         aiCard.addView(button("ASSISTED MODE  •  VISION ADVISORY", 0xFF554477, v -> {
             client.sendMode("assisted");
             toast("Assisted mode selected; AI cannot command motors");
