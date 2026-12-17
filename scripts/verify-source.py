@@ -139,6 +139,8 @@ for token in ("setDetections", "snapshotForStream", "BitmapFactory.decodeByteArr
         errors.append(f"Camera overlay layer is missing {token}")
 if "CameraFrameStore.setDetections(next.first, result.detections)" not in vision_monitor:
     errors.append("YOLO inference results are not connected to the camera overlay layer")
+if "inferLatest(runGeneration)" not in vision_monitor or "generation.get() != runGeneration" not in vision_monitor:
+    errors.append("YOLO stale inference results are not rejected after stop/restart")
 if "CameraFrameStore.snapshotForStream(camera)" not in relay:
     errors.append("MJPEG relay is not serving the YOLO overlay composition")
 if "CameraFrameStore.snapshot(" not in vision_monitor:
