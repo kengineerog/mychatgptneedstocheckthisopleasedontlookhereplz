@@ -183,11 +183,11 @@ class RobotService : Service() {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         val pending = PendingIntent.getActivity(this, 0, open, flags)
         return if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Tank Brain v1.01.5 is running").setContentText("Local robot services active; ESP32 remains motor safety authority")
+            .setContentTitle("Tank Brain v1.01.6 is running").setContentText("Local robot services active; ESP32 remains motor safety authority")
             .setSmallIcon(android.R.drawable.ic_menu_info_details).setContentIntent(pending).setOngoing(true).build()
         else {
             @Suppress("DEPRECATION")
-            Notification.Builder(this).setContentTitle("Tank Brain v1.01.5 is running")
+            Notification.Builder(this).setContentTitle("Tank Brain v1.01.6 is running")
                 .setContentText("Local robot services active").setSmallIcon(android.R.drawable.ic_menu_info_details)
                 .setContentIntent(pending).setOngoing(true).build()
         }
