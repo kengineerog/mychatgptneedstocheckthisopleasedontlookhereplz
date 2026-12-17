@@ -7,7 +7,6 @@ import android.graphics.Paint;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewParent;
-import android.view.View;
 
 /** API-23-compatible joystick that captures drags from its parent ScrollView. */
 public final class JoystickPad extends View {
