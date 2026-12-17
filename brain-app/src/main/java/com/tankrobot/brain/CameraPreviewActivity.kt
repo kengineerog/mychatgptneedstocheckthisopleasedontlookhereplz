@@ -28,9 +28,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 /**
- * Rear-camera-first preview for the Redmi Brain.
- * Opens only the rear-facing camera. Camera2 is preferred; Camera1 is a fallback
- * for vendor HALs that expose a camera but reject Camera2 repeating requests.
+ * Rear-first single-camera preview for the Redmi Brain.
+ * Camera2 is preferred; Camera1 is the compatibility fallback. Front and rear
+ * cameras are switched sequentially, never opened together.
  */
 class CameraPreviewActivity : Activity() {
     private lateinit var cameraManager: CameraManager
@@ -40,7 +40,7 @@ class CameraPreviewActivity : Activity() {
     private var frontCameraId: String? = null
     private var rearLegacyIndex = -1
     private var frontLegacyIndex = -1
-    private var activeFacing = CameraCharacteristics.LENS_FACING_BACK
+    @Volatile private var activeFacing = CameraCharacteristics.LENS_FACING_BACK
     private val selectedCameraId: String? get() =
         if (activeFacing == CameraCharacteristics.LENS_FACING_BACK) rearCameraId else frontCameraId
     private val selectedLegacyIndex: Int get() =
@@ -184,7 +184,7 @@ class CameraPreviewActivity : Activity() {
             }
         } catch (_: Exception) { }
 
-        if (rearCameraId == null && rearLegacyIndex < 0 && frontCameraId != null || rearCameraId == null && rearLegacyIndex < 0 && frontLegacyIndex >= 0) {
+        if (rearCameraId == null && rearLegacyIndex < 0 && (frontCameraId != null || frontLegacyIndex >= 0)) {
             activeFacing = CameraCharacteristics.LENS_FACING_FRONT
         }
         if (selectedCameraId == null && selectedLegacyIndex < 0) {
@@ -370,9 +370,10 @@ class CameraPreviewActivity : Activity() {
                     return@post
                 }
                 openedCamera.startPreview()
+                // Camera1's setDisplayOrientation above already rotates the preview.
+                // Do not apply a second TextureView rotation (which would double-rotate it).
                 runOnUiThread {
-                    val sensorOrientation = cameraInfo.orientation
-                    applyPreviewOrientation(sensorOrientation, cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_FRONT)
+                    preview.setTransform(Matrix())
                     info.text = "$activeCameraLabel CAMERA LIVE • Camera1 compatibility fallback • $reason"
                 }
             } catch (e: Exception) {
@@ -408,7 +409,7 @@ class CameraPreviewActivity : Activity() {
             Surface.ROTATION_270 -> 270
             else -> 0
         }
-        val rotation = if (front) (sensorOrientation + displayDegrees) % 360
+        val rotation = if (front) (360 - (sensorOrientation + displayDegrees) % 360) % 360
             else (sensorOrientation - displayDegrees + 360) % 360
         val matrix = Matrix()
         val cx = preview.width / 2f
