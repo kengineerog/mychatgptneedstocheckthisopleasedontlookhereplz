@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fast structural checks for TankRobot v1.01.5; not a substitute for Gradle build/tests."""
+"""Fast structural checks for TankRobot v1.01.6; not a substitute for Gradle build/tests."""
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
