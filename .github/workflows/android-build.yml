@@ -43,9 +43,12 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Fetch whisper.cpp native source
+      - name: Fetch pinned whisper.cpp native source
         run: |
-          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git third_party/whisper.cpp
+          git init third_party/whisper.cpp
+          git -C third_party/whisper.cpp remote add origin https://github.com/ggml-org/whisper.cpp.git
+          git -C third_party/whisper.cpp fetch --depth 1 origin c331e9ca30b539cb5104150cabd654b6d6cd011c
+          git -C third_party/whisper.cpp checkout --detach FETCH_HEAD
           test -f third_party/whisper.cpp/CMakeLists.txt
 
       - name: Run structural source checks
