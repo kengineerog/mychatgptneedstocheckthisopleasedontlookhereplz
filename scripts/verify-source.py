@@ -107,6 +107,11 @@ for expected in ("int leftUi = clamp(y - x);", "int rightUi = clamp(y + x);"):
         errors.append("Joystick steering polarity does not map joystick RIGHT to physical-right-slower / physical-left-faster")
 
 for module, package in (("controller-app", "controller"), ("backup-controller", "backup")):
+    unit_test = read(f"{module}/src/test/java/com/tankrobot/{package}/DriveMathTest.java")
+    for token in ("joystickRightTurnsTowardPhysicalRight", "joystickLeftTurnsTowardPhysicalLeft",
+                  "new int[]{-100,100}", "new int[]{100,-100}"):
+        if token not in unit_test:
+            errors.append(f"{module}: missing joystick left/right polarity regression test")
     joystick = read(f"{module}/src/main/java/com/tankrobot/{package}/JoystickPad.java")
     activity = read(f"{module}/src/main/java/com/tankrobot/{package}/MainActivity.java")
     for token in ("isGestureActive", "requestAncestorInterception", "ACTION_CANCEL", "onDetachedFromWindow"):
