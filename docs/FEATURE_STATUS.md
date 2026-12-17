@@ -1,4 +1,4 @@
-# Feature status — v1.01.5
+# Feature status — v1.01.6
 
 | Area | Status in source | Notes |
 |---|---|---|
@@ -14,7 +14,7 @@
 | Route recording | Implemented in source | Records IMU/controller data and available visual keyframes; no encoder odometry.
 | Return guidance | Advisory only | Supervised visual landmark guidance; no autonomous route replay.
 | YOLO26n | Runtime integration in source | Requires compatible model file and device runtime support; benchmark on Redmi.
-| FunctionGemma | Runtime integration in source | Requires compatible LiteRT-LM model file; allowlisted high-level actions only.
+| FunctionGemma | Runtime integration in source | Requires compatible LiteRT-LM model file; GPU preferred with CPU fallback; allowlisted high-level actions only.
 | Whisper Tiny | Optional native integration | Requires whisper.cpp setup, NDK/CMake and model asset.
 | Speech output | Device-provider fallback | Actual engine depends on Android TTS installation.
 | Diagnostic export | Added | Shares a text report only when the user explicitly chooses a share target.
