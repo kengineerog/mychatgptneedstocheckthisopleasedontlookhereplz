@@ -66,3 +66,8 @@ The Brain and both controllers must be on the same `ESP32-Tank` network. The Bra
 
 ## Validation
 Run ` .\build-apks.ps1 -Clean -RunTests ` on Windows with the requirements above. Use the offline simulator for initial control-mixer checks. Then verify pairing, camera relay, status freshness and disconnect behavior on the target devices before any supervised physical operation.
+
+
+## v1.02 follow-up
+- Tank Brain now has quick-jump navigation across status/safety, vision, AI, routes and system tools, plus a persistent reset-latch safety action.
+- Both controller joysticks capture vertical touch gestures instead of scrolling the parent page; release/cancel returns controls to neutral.
