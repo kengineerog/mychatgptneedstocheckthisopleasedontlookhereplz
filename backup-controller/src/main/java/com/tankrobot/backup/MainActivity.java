@@ -87,7 +87,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         root.setPadding(18, 12, 18, 18); root.setBackgroundColor(0xFF10151D);
         scroll.addView(root);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        root.addView(text(displayTitle() + "  v1.01.5", 25, true));
+        root.addView(text(displayTitle() + "  v1.01.6", 25, true));
         root.addView(text(deviceDescription(), 13, false));
         status = text("NOT CONNECTED  •  MOTORS SHOULD REMAIN DISARMED", 15, true); root.addView(status);
 
