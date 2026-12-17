@@ -39,13 +39,16 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
       - name: Run structural source checks
         run: python3 scripts/verify-source.py
 
       - name: Build all debug APKs and run unit tests
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon clean testDebugUnitTest assembleDebug
+        run: gradle --no-daemon clean testDebugUnitTest assembleDebug
 
       - name: Upload debug APKs
         if: success()
