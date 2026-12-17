@@ -1,7 +1,7 @@
 package com.tankrobot.brain
 
 import android.content.Context
-import android.speech.tts.TextToSpeech
+import android.provider.Settings
 import org.json.JSONObject
 import java.io.File
 
@@ -14,7 +14,7 @@ class ModelReadiness(context: Context) {
     val whisperFile get() = File(modelDirectory, "ggml-tiny.en.bin")
 
     fun report(): JSONObject {
-        val defaultTts = try { TextToSpeech.getDefaultEngine(brainContext) } catch (_: Exception) { null }
+        val defaultTts = try { Settings.Secure.getString(brainContext.contentResolver, "tts_default_synth") } catch (_: Exception) { null }
         val whisperNative = WhisperNative.isAvailable()
         return JSONObject()
             .put("directory", modelDirectory.absolutePath)

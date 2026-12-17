@@ -1,0 +1,17 @@
+# TankRobot v1.01.6 — Kotlin / Android compile fixes
+
+## Brain app fixes
+- Updated LiteRT-LM 0.18.0 response handling to use the supported `Message.toString()` representation instead of the unavailable `.text` property.
+- Passed the LiteRT-LM tool-call argument map directly to `JSONObject`.
+- Replaced the unavailable `Settings.ACTION_TTS_SETTINGS` action with the supported Android Settings screen; the user can open the installed TTS provider settings from there.
+- Read the selected system TTS engine from Android's secure settings instead of calling a nonexistent static `TextToSpeech.getDefaultEngine(context)`.
+- Added the missing `android.graphics.Bitmap` import for visual route image scaling.
+
+## Preserved constraints
+- No ESP32 firmware, pin mapping, motor-control, E-stop, watchdog, or PWM changes.
+- AI remains allowlisted and cannot issue direct motor commands.
+- Return-to-Home remains visual guidance only and operator-supervised.
+
+## Validation
+- These changes address the five Kotlin compiler errors reported during the v1.01.5 build.
+- APK build and unit tests have **not** been run in this environment. Run `.\build-apks.ps1 -Clean -RunTests` locally to validate against the installed Android SDK and toolchain.

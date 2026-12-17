@@ -1,5 +1,6 @@
 package com.tankrobot.brain
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import org.json.JSONObject
 import java.io.File

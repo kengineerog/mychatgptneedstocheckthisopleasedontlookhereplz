@@ -97,12 +97,12 @@ class FunctionGemmaAssistant(context: Context, private val execute: (String, JSO
                 val chat = conversation ?: throw IllegalStateException("Load FunctionGemma first")
                 val response = chat.sendMessage(prompt)
                 if (response.toolCalls.isEmpty()) {
-                    callback(response.text.ifBlank { response.toString() })
+                    callback(response.toString().ifBlank { "Model returned an empty response." })
                     return@execute
                 }
                 val toolResponses = mutableListOf<Content.ToolResponse>()
                 for (call in response.toolCalls) {
-                    val args = try { JSONObject(call.arguments.toString()) } catch (_: Exception) { JSONObject() }
+                    val args = try { JSONObject(call.arguments) } catch (_: Exception) { JSONObject() }
                     val toolResult = if (call.name == "tank_robot_tools") {
                         val action = args.optString("action")
                         when (action) {

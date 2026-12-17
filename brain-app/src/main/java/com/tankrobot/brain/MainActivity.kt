@@ -76,7 +76,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(root)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(text("TANK BRAIN  v1.01.5", 26, true))
+        root.addView(text("TANK BRAIN  v1.01.6", 26, true))
         root.addView(text("REDMI NOTE 7 PRO  •  ONBOARD ROBOT COMPUTER", 12, true).apply { setTextColor(0xFF8FA6BA.toInt()) })
         root.addView(text("LOCAL-FIRST CONTROL CENTER", 11, true).apply { setTextColor(0xFF22B8A5.toInt()); setPadding(0, 2, 0, 12) })
         status = text("Starting local robot services…", 16, true).apply { setPadding(0, 14, 0, 8) }
@@ -168,7 +168,7 @@ class MainActivity : Activity() {
         root.addView(button("COMPARE CURRENT VIEW WITH LAST ROUTE") {
             output.text = RobotService.current?.visualRouteSummary()?.toString(2) ?: "Service starting"
         })
-        root.addView(text("Return-to-Home is visual landmark guidance only in v1.01.5. Without track encoders or validated visual-inertial localization, route replay cannot estimate reliable distance or pose. This button never authorizes autonomous movement; the operator must supervise and drive manually.", 12, false))
+        root.addView(text("Return-to-Home is visual landmark guidance only in v1.01.6. Without track encoders or validated visual-inertial localization, route replay cannot estimate reliable distance or pose. This button never authorizes autonomous movement; the operator must supervise and drive manually.", 12, false))
 
         root.addView(section("05  •  ON-DEVICE AI"))
         modelButton = button("CHECK MODEL INSTALLATION") { output.text = RobotService.current?.models?.summary() ?: "Service starting" }
@@ -199,8 +199,8 @@ class MainActivity : Activity() {
             }
         })
         root.addView(button("TEST SELECTED TEXT-TO-SPEECH ENGINE") { RobotService.current?.speech?.speak("Tank Brain speech test. Motors are disarmed.") })
-        root.addView(button("OPEN ANDROID TEXT-TO-SPEECH SETTINGS") {
-            try { startActivity(Intent(Settings.ACTION_TTS_SETTINGS)) } catch (_: Exception) { show("TTS settings are unavailable on this ROM.") }
+        root.addView(button("OPEN ANDROID SETTINGS (TTS PROVIDER)") {
+            try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) { show("TTS settings are unavailable on this ROM.") }
         })
         root.addView(text("Whisper requires the optional whisper.cpp native build and its tiny model. Phonon is used through a separately installed compatible Android TTS engine; the app falls back to the phone's selected TTS provider.", 12, false))
 
@@ -236,7 +236,7 @@ class MainActivity : Activity() {
         root.addView(button("SHARE DIAGNOSTIC REPORT") {
             val svc = RobotService.current
             val report = buildString {
-                appendLine("TankRobot v1.01.5 diagnostics")
+                appendLine("TankRobot v1.01.6 diagnostics")
                 appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                 appendLine("Brain address: ${svc?.server?.address() ?: "unavailable"}")
                 appendLine("Controller: ${svc?.getClientState() ?: "service starting"}")
