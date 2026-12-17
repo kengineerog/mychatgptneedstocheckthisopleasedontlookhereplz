@@ -1,6 +1,6 @@
 package com.tankrobot.brain
 
-/** Runtime capability truth table for v1.01.6. */
+/** Runtime capability truth table for v1.02. */
 object RuntimeInventory {
     const val CAMERA2_PREVIEW = "Front/rear preview capture; concurrent pair is OEM Camera2 HAL dependent"
     const val CAMERA_RELAY = "LAN-only MJPEG relay on TCP 8766 while preview frames are being captured"
