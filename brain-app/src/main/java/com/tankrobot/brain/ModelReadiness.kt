@@ -22,6 +22,7 @@ class ModelReadiness(context: Context) {
             .put("functionGemmaPresent", functionGemmaFile.exists() && functionGemmaFile.length() > 10_000_000L)
             .put("whisperTinyPresent", whisperFile.exists() && whisperFile.length() > 10_000_000L)
             .put("whisperNativeBuilt", whisperNative)
+            .put("acceleratorPolicy", "CPU inference; Adreno 612 reserved for camera/video")
             .put("phononTtsDefaultEngine", defaultTts ?: "unknown")
             .put("phononTts", "Uses Android's selected system TTS engine; install/select a Phonon-compatible engine separately")
             .put("visualGuidance", "Perceptual visual keyframe matching is advisory only; not metric localization or SLAM")
@@ -30,8 +31,8 @@ class ModelReadiness(context: Context) {
     fun summary(): String {
         val r = report()
         return "Models folder: ${r.optString("directory")}\n" +
-            "YOLO26n LiteRT file: ${r.optBoolean("yolo26nPresent")} (GPU/CPU runtime integrated)\n" +
-            "FunctionGemma LiteRT-LM file: ${r.optBoolean("functionGemmaPresent")} (GPU preferred; CPU fallback)\n" +
+            "YOLO26n LiteRT file: ${r.optBoolean("yolo26nPresent")} (CPU inference; Adreno reserved for camera/video)\n" +
+            "FunctionGemma LiteRT-LM file: ${r.optBoolean("functionGemmaPresent")} (CPU backend)\n" +
             "Whisper Tiny file: ${r.optBoolean("whisperTinyPresent")}\n" +
             "Whisper native backend: ${r.optBoolean("whisperNativeBuilt")}\n" +
             "Selected Android TTS engine: ${r.optString("phononTtsDefaultEngine")}\n" +
