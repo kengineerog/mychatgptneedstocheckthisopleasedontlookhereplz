@@ -14,8 +14,9 @@
 | Offline simulator | Added | No network client or motor-command path; demonstrates mixing and speed scaling. |
 | Brain remote action protocol | Implemented in source | Tablet requests compute actions over the paired Brain TCP connection; result is returned as JSON. |
 | Model inventory | Implemented in source | Reports file presence and optional native Whisper availability. |
-| YOLO26n | Runtime integration and stream overlay in source | Tablet starts/stops inference on Brain; detections are drawn on a cached MJPEG presentation copy while inference/route source frames remain clean. Requires compatible LiteRT file and on-device benchmark. |
-| FunctionGemma | Runtime integration in source | Tablet loads/queries Brain-hosted LiteRT-LM; community-converted model, GPU preferred with CPU fallback. |
+| YOLO26n | CPU runtime integration and stream overlay in source | Tablet starts/stops inference on Brain; detections are drawn on a cached MJPEG presentation copy while inference/route source frames remain clean. CPU-only to reserve Adreno 612 for camera/video; requires compatible LiteRT file and on-device benchmark. |
+| FunctionGemma | CPU runtime integration in source | Tablet loads/queries Brain-hosted LiteRT-LM on CPU; Adreno 612 is reserved for camera/video. Community-converted model compatibility and inference performance still require on-device validation. |
+| APK packaging | Implemented in source | Brain APK targets arm64-v8a for the Redmi Note 7 Pro; both tablet controller APKs omit AI runtimes/model weights. CI verifies APK contents and native ABI packaging. |
 | Whisper Tiny | Native integration build option | Tablet triggers Brain microphone capture; requires whisper.cpp native library and English model. |
 | TTS | Implemented in source | Tablet can request speech from the Brain's selected Android TTS provider. |
 | Routes | Implemented in source | Tablet starts/stops/lists route logs and requests visual comparison; no odometry. |
