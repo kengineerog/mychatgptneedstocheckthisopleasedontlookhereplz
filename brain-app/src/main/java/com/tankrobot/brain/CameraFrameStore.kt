@@ -98,6 +98,7 @@ object CameraFrameStore {
     fun status(): JSONObject = settings()
         .put("fps", (smoothedFps * 10.0).toInt() / 10.0)
         .put("lastFrameBytes", lastFrameBytes)
+        .put("estimatedKbps", (lastFrameBytes * smoothedFps * 8.0 / 1000.0).toInt())
         .put("framesPublished", publishedFrames.get())
         .put("rearAvailable", frames.containsKey("rear"))
         .put("frontAvailable", frames.containsKey("front"))
