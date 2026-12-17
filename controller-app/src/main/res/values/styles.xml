@@ -1,0 +1,14 @@
+<resources>
+    <style name="ControllerTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#22B8A5</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#090D13</item>
+        <item name="android:navigationBarColor">#090D13</item>
+        <item name="android:windowBackground">#10151D</item>
+        <item name="android:textColorPrimary">#E7EDF4</item>
+        <item name="android:textColorSecondary">#AAB7C5</item>
+        <item name="android:colorControlNormal">#91A0B0</item>
+        <item name="android:colorControlActivated">#22B8A5</item>
+    </style>
+</resources>

@@ -1,0 +1,19 @@
+package com.tankrobot.backup;
+
+/** Pure drive-mixing math shared by the live UI and offline simulator. No networking or hardware access. */
+public final class DriveMath {
+    private DriveMath() {}
+    public static int clamp(int value) { return Math.max(-100, Math.min(100, value)); }
+    /** x is steering (-100..100), y is forward/reverse (-100..100).
+     * UI-left output maps to physical RIGHT / Driver 1; UI-right maps to physical LEFT / Driver 2.
+     */
+    public static int[] mixJoystick(int x, int y) {
+        int leftUi = clamp(y + x);
+        int rightUi = clamp(y - x);
+        return new int[] { leftUi, rightUi };
+    }
+    public static int[] scale(int leftUi, int rightUi, int percent) {
+        int p = Math.max(0, Math.min(100, percent));
+        return new int[] { clamp(leftUi) * p / 100, clamp(rightUi) * p / 100 };
+    }
+}
