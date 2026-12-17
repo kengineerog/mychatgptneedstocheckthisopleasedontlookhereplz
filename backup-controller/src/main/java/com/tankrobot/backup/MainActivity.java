@@ -615,16 +615,16 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                         "  •  Whisper: " + models.optBoolean("whisperTinyPresent") +
                         "  •  Whisper native: " + models.optBoolean("whisperNativeBuilt");
                 String visionMessage = vision != null ? vision.optString("message", "No vision status") : "Vision not active";
-                aiSummary.setText("BRAIN COMPUTE / MODELS\\n" + modelSummary +
-                        "\\n\\nYOLO / VISION\\n" + visionMessage +
-                        "\\n\\nFUNCTIONGEMMA\\nRemote model hosted and executed on Tank Brain." +
-                        "\\n\\nROUTE GUIDANCE\\nSupervised visual guide only. No autonomous motor movement.");
+                aiSummary.setText("BRAIN COMPUTE / MODELS\n" + modelSummary +
+                        "\n\nYOLO / VISION\n" + visionMessage +
+                        "\n\nFUNCTIONGEMMA\nRemote model hosted and executed on Tank Brain." +
+                        "\n\nROUTE GUIDANCE\nSupervised visual guide only. No autonomous motor movement.");
                 cameraCaption.setText("CAMERA RELAY  •  " + (espConnected ? "BRAIN LINK ONLINE" : "WAITING FOR BRAIN / ESP32"));
             } else if ("brain_action_result".equals(type)) {
                 String action = value.optString("action", "Brain action");
                 JSONObject result = value.optJSONObject("result");
                 String pretty = result != null ? result.toString(2) : value.toString();
-                if (brainConsoleOutput != null) brainConsoleOutput.setText(action.toUpperCase(java.util.Locale.US) + "\\n" + pretty);
+                if (brainConsoleOutput != null) brainConsoleOutput.setText(action.toUpperCase(java.util.Locale.US) + "\n" + pretty);
                 toast(action.replace('_', ' ') + (result != null && result.optBoolean("ok", false) ? " completed" : " returned"));
             } else if ("busy".equals(type)) {
                 toast(value.optString("reason", "Another controller is connected"));
