@@ -17,6 +17,17 @@
 - Large model files are copied on a worker thread; failed replacement attempts preserve the previous installed model.
 - Existing Windows download/export/ADB push scripts remain available.
 
+## Heading compass
+- Added a compact, 16-tick mini compass directly under the tablet's rear camera feed.
+- Uses the existing Redmi rotation-vector IMU yaw relative to the saved chassis-forward mount reference; it is not an absolute magnetic-north compass.
+- Requires mount calibration for meaningful chassis-relative heading.
+
+## Warning display
+- Approved Brain warnings now launch a full-screen slow amber pulse on the Redmi screen.
+- Opening the warning display pauses CameraPreviewActivity, which releases Camera2/Camera1 before the 1-second-on / 1-second-off torch pulse starts.
+- Screen and torch warning stop automatically within 10 seconds or when the operator sends STOP.
+- If the phone has no usable flash/torch, the screen warning still appears and reports torch unavailability.
+
 ## Whisper
 - Local and CI native builds now use pinned whisper.cpp commit `c331e9ca30b539cb5104150cabd654b6d6cd011c`.
 - GitHub Actions installs Android NDK 27.2.12479018 and CMake 3.22.1, compiles the JNI backend, runs unit tests and uploads all three debug APKs.
@@ -25,4 +36,4 @@
 ## Compatibility / scope
 - All three apps use versionName 1.03 and versionCode 108.
 - Existing working camera capture path, ESP32 firmware, motor pin mapping, E-stop behavior and tablet-to-Brain protocol are unchanged.
-- CI compilation does not replace physical tests of camera orientation, YOLO output alignment, Whisper inference or motor direction.
+- CI compilation does not replace physical tests of YOLO overlay alignment, compass direction/mount calibration, torch ownership, Whisper inference or motor direction.
