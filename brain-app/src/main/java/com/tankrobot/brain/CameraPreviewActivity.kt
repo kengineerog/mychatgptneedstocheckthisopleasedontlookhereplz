@@ -255,8 +255,16 @@ class CameraPreviewActivity : Activity() {
     }
 
     private fun closeCameraIfCurrent(cameraId: String, attempt: Int) {
-        val current = synchronized(cameraLock) { openGeneration[cameraId] == attempt }
-        if (current) closeCamera(cameraId)
+        val toClose = synchronized(cameraLock) {
+            if (openGeneration[cameraId] != attempt) {
+                null
+            } else {
+                openGeneration[cameraId] = attempt + 1
+                opening.remove(cameraId)
+                Triple(sessions.remove(cameraId), devices.remove(cameraId), surfaces.remove(cameraId))
+            }
+        } ?: return
+        releaseCameraResources(toClose)
     }
 
     private fun closeCamera(cameraId: String) {
@@ -265,9 +273,13 @@ class CameraPreviewActivity : Activity() {
             opening.remove(cameraId)
             Triple(sessions.remove(cameraId), devices.remove(cameraId), surfaces.remove(cameraId))
         }
-        try { toClose.first?.close() } catch (_: Exception) { }
-        try { toClose.second?.close() } catch (_: Exception) { }
-        try { toClose.third?.release() } catch (_: Exception) { }
+        releaseCameraResources(toClose)
+    }
+
+    private fun releaseCameraResources(resources: Triple<CameraCaptureSession?, CameraDevice?, Surface?>) {
+        try { resources.first?.close() } catch (_: Exception) { }
+        try { resources.second?.close() } catch (_: Exception) { }
+        try { resources.third?.release() } catch (_: Exception) { }
     }
 
     override fun onResume() {
