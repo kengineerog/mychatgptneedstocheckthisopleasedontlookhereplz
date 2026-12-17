@@ -129,7 +129,7 @@ class CameraPreviewActivity : Activity() {
                 val cameraHandler = handler
                 if (cameraHandler == null || !cameraHandler.post {
                     try {
-                        CameraFrameStore.publish("rear", snapshot)
+                        CameraFrameStore.publish(if (activeFacing == CameraCharacteristics.LENS_FACING_BACK) "rear" else "front", snapshot)
                     } catch (_: Exception) {
                     } finally {
                         if (!snapshot.isRecycled) snapshot.recycle()
@@ -305,7 +305,16 @@ class CameraPreviewActivity : Activity() {
 
         if (selectedLegacyIndex < 0) {
             synchronized(lock) { if (generation == attempt) opening = false }
-            runOnUiThread { info.text = reason + " No Camera1 $activeCameraLabel fallback is available." }
+            if (activeFacing == CameraCharacteristics.LENS_FACING_BACK &&
+                (frontCameraId != null || frontLegacyIndex >= 0)) {
+                runOnUiThread {
+                    activeFacing = CameraCharacteristics.LENS_FACING_FRONT
+                    info.text = reason + " Rear camera unavailable; trying front camera…"
+                    startRearPreview()
+                }
+            } else {
+                runOnUiThread { info.text = reason + " No Camera1 " + activeCameraLabel + " fallback is available." }
+            }
             return
         }
         startLegacyRearPreview(reason, attempt)
@@ -370,7 +379,16 @@ class CameraPreviewActivity : Activity() {
                 try { camera?.setPreviewCallback(null) } catch (_: Exception) { }
                 try { camera?.release() } catch (_: Exception) { }
                 synchronized(lock) { if (generation == attempt) opening = false }
-                runOnUiThread { info.text = reason + " Camera1 fallback failed: " + e.message }
+                if (activeFacing == CameraCharacteristics.LENS_FACING_BACK &&
+                    (frontCameraId != null || frontLegacyIndex >= 0)) {
+                    runOnUiThread {
+                        activeFacing = CameraCharacteristics.LENS_FACING_FRONT
+                        info.text = "Rear camera failed; trying front camera…"
+                        startRearPreview()
+                    }
+                } else {
+                    runOnUiThread { info.text = reason + " Camera1 fallback failed: " + e.message }
+                }
             }
         } ?: run {
             synchronized(lock) { if (generation == attempt) opening = false }
