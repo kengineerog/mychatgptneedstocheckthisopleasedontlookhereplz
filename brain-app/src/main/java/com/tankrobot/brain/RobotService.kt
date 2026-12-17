@@ -92,6 +92,7 @@ class RobotService : Service() {
                 lastSystemDiagnostics = SystemDiagnostics.snapshot(this)
                 val extras = JSONObject().put("vision", visionState).put("diagnostics", lastSystemDiagnostics)
                     .put("models", models.report()).put("routeRecording", routes.isRecording())
+                    .put("driveCalibration", driveCalibration.snapshot())
                     .put("cameras", JSONObject().put("frontAvailable", front != null).put("rearAvailable", rear != null))
                 server.broadcastStatus(snapshot, extras)
             } catch (_: Exception) { }
@@ -195,6 +196,26 @@ class RobotService : Service() {
                     speech.speak(phrase)
                     reply(JSONObject().put("ok", true).put("message", "Speech sent to the Brain's selected Android TTS engine"))
                 }
+                "drive_trim_set" -> {
+                    val right = args.optDouble("physicalRightGain", 1.0).toFloat().coerceIn(0.80f, 1.20f)
+                    val left = args.optDouble("physicalLeftGain", 1.0).toFloat().coerceIn(0.80f, 1.20f)
+                    driveCalibration.setGains(right, left)
+                    reply(JSONObject().put("ok", true).put("driveCalibration", driveCalibration.snapshot()))
+                }
+                "warning_show" -> {
+                    val message = args.optString("text").trim().take(180)
+                    if (message.isBlank()) {
+                        reply(JSONObject().put("ok", false).put("reason", "Enter a warning message first"))
+                    } else {
+                        warnings.showApproved(message, true) { _, _ -> }
+                        reply(JSONObject().put("ok", true).put("message", message)
+                            .put("durationSeconds", 10).put("flashlightPulse", true))
+                    }
+                }
+                "warning_stop" -> {
+                    warnings.stop()
+                    reply(JSONObject().put("ok", true).put("message", "Warning pulse stopped"))
+                }
                 "imu_status" -> reply(JSONObject().put("ok", true).put("imu", imu.snapshot()))
                 "imu_calibrate_mount" -> {
                     val ok = imu.calibrateMount()
@@ -215,6 +236,7 @@ class RobotService : Service() {
                 "system_diagnostics" -> reply(JSONObject().put("ok", true)
                     .put("diagnostics", diagnosticStatus()).put("models", models.report())
                     .put("imu", imu.snapshot()).put("esp32", bridge.status())
+                    .put("driveCalibration", driveCalibration.snapshot())
                     .put("controller", server.controllerName()))
                 else -> reply(JSONObject().put("ok", false).put("reason", "Unsupported Brain action: $action"))
             }
