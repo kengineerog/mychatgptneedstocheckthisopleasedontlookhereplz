@@ -123,16 +123,17 @@ class MainActivity : Activity() {
         val paired = service.getClientState()
         connectionStatus.text = if (paired.startsWith("Controller paired")) "BRAIN ONLINE  •  TABLET PAIRED" else "BRAIN ONLINE  •  WAITING FOR TABLET"
         connectionStatus.setTextColor(if (paired.startsWith("Controller paired")) 0xFF66D6A5.toInt() else 0xFFFFC266.toInt())
-        nodeDetails.text =
-            "BRAIN IP: " + service.server.address() +
-            "\nPAIR CODE: " + service.server.pairingCode() +
-            "\nCONTROLLER: " + paired +
-            "\nESP32: " + if (esp.optBoolean("connected")) "CONNECTED" else "NOT CONNECTED" +
-            "\nE-STOP: " + if (esp.optBoolean("estop")) "LATCHED" else "CLEAR" +
-            "\nIMU: " + if (imu.optBoolean("available")) "AVAILABLE" else "UNAVAILABLE" +
-            "\nIMU MOUNT CALIBRATED: " + imu.optBoolean("calibrated") +
-            "\nREAR FRAME AVAILABLE: " + CameraFrameStore.available("rear") +
-            "\nROUTE RECORDING: " + service.routes.isRecording()
+        nodeDetails.text = buildString {
+            appendLine("BRAIN IP: " + service.server.address())
+            appendLine("PAIR CODE: " + service.server.pairingCode())
+            appendLine("CONTROLLER: " + paired)
+            appendLine("ESP32: " + (if (esp.optBoolean("connected")) "CONNECTED" else "NOT CONNECTED"))
+            appendLine("E-STOP: " + (if (esp.optBoolean("estop")) "LATCHED" else "CLEAR"))
+            appendLine("IMU: " + (if (imu.optBoolean("available")) "AVAILABLE" else "UNAVAILABLE"))
+            appendLine("IMU MOUNT CALIBRATED: " + imu.optBoolean("calibrated"))
+            appendLine("REAR FRAME AVAILABLE: " + CameraFrameStore.available("rear"))
+            appendLine("ROUTE RECORDING: " + service.routes.isRecording())
+        }
         modelDetails.text = service.models.summary()
     }
 
