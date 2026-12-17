@@ -1,4 +1,4 @@
-# TankRobot v1.02 model installation
+# TankRobot v1.03 model installation
 
 Model weights are not bundled in the source repository. They are large, separately licensed artifacts. The Redmi Note 7 Pro is the model host; the tablet requests checks and runtime actions remotely.
 
@@ -44,9 +44,9 @@ Pair the Micromax controller with Tank Brain, then open **BRAIN OPERATIONS**:
 
 A model file being present does not guarantee its export tensor layout, runtime backend, GPU driver or memory use will be compatible with this phone. Check action results and diagnostics rather than assuming success.
 
-## Optional Whisper native build
+## Build Whisper into the Brain APK
 
-Whisper model weights alone are insufficient. Run the repository's Whisper setup script and build with the optional native flag:
+Whisper model weights alone are insufficient. From the repository root, run the Whisper source setup and build the Brain APK with the native backend enabled:
 
 ```powershell
 .\setup-whisper.ps1
