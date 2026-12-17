@@ -10,7 +10,7 @@
 | Camera capture | Existing working v1.02 path preserved | Rear-camera capture path and source frames are unchanged; the MJPEG presentation copy can include YOLO annotations. |
 | Dual vertical sliders | Implemented | UI LEFT maps to physical RIGHT / Driver 1; UI RIGHT maps to physical LEFT / Driver 2. |
 | Joystick | Implemented | Tested differential mixer; parent ScrollView explicitly refuses interception during live joystick gestures. Multi-pointer and cancel-to-neutral paths included. |
-| Speed profiles | Implemented | ECO 40%, CRUISE 70%, HIGH 100%; firmware hard ceiling 150/255 (raised from 120/255); these are output caps, not speed measurements. |
+| Speed profiles | Implemented | ECO 40%, CRUISE 70%, HIGH 100%; normalized tablet output mapped to PWM 0–150/255 by Brain; ESP32 hard ceiling 150/255 (raised from 120/255); these are output caps, not speed measurements. |
 | Offline simulator | Added | No network client or motor-command path; demonstrates mixing and speed scaling. |
 | Brain remote action protocol | Implemented in source | Tablet requests compute actions over the paired Brain TCP connection; result is returned as JSON. |
 | Model inventory | Implemented in source | Reports file presence and optional native Whisper availability. |
