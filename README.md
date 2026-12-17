@@ -13,7 +13,7 @@ The tablet sends high-level Brain actions over the existing newline-delimited TC
 
 ## v1.03 tablet operator console
 
-- Camera-first workspace with a large rear-camera MJPEG feed and full-screen viewer.
+- Camera-first workspace with a large rear-camera MJPEG feed, full-screen viewer, and a compact IMU chassis-heading compass immediately below the feed.
 - Persistent E-stop, disarm and reset-latch rail.
 - Dual-track joystick and independent sliders, ECO / CRUISE / HIGH output profiles, individual/both-track arming and manual/assisted mode selection.
 - Live Brain/ESP32/IMU/model status and telemetry.
@@ -83,7 +83,7 @@ On the Redmi, open Tank Brain and tap **IMPORT / INSTALL MODEL FILES** to select
 
 The Redmi's compute-node screen has **START CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens the rear-facing camera using the existing Camera2-first path with Camera1 compatibility fallback. The camera acquisition path is unchanged in v1.03; the MJPEG presentation output now adds YOLO annotations when inference is active. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
 
-The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. The existing rear-camera capture path is preserved. When YOLO26 is running, detected-object boxes, labels and confidence are drawn on a cached presentation copy sent through MJPEG; raw camera frames remain unchanged.
+The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. A mini compass directly beneath it shows chassis-relative yaw from the Redmi IMU; 0° is the saved forward mounting reference, not an absolute magnetic-north bearing. Use CALIBRATE MOUNT after the phone is fixed in its final position. The existing rear-camera capture path is preserved. When YOLO26 is running, detected-object boxes, labels and confidence are drawn on a cached presentation copy sent through MJPEG; raw camera frames remain unchanged. When an approved warning is shown on the Brain, a full-screen slow amber pulse takes over, pausing the camera Activity so it releases the camera before the flashlight pulse begins. The display and torch warning end automatically within 10 seconds; the camera resumes afterward.
 
 ## Network protocol
 
