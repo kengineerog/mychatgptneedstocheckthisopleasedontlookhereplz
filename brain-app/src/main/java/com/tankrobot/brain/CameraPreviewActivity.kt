@@ -50,6 +50,7 @@ class CameraPreviewActivity : Activity() {
     private var legacyCamera: Camera? = null
     private var opening = false
     private var generation = 0
+    private var fallbackGeneration = -1
     @Volatile private var resumed = false
     private val publishing = AtomicBoolean(false)
     private var lastFrameAt = 0L
@@ -178,7 +179,7 @@ class CameraPreviewActivity : Activity() {
         val attempt = synchronized(lock) {
             if (opening || camera2Device != null || legacyCamera != null) return
             opening = true
-            ++generation
+            ++generation.also { fallbackGeneration = -1 }
         }
         try {
             val texture = preview.surfaceTexture
@@ -256,7 +257,8 @@ class CameraPreviewActivity : Activity() {
 
     private fun fallbackToLegacy(attempt: Int, reason: String) {
         val resources = synchronized(lock) {
-            if (generation != attempt || !resumed) return
+            if (generation != attempt || !resumed || fallbackGeneration == attempt) return
+            fallbackGeneration = attempt
             opening = true
             val result = Triple(camera2Session, camera2Device, camera2Surface)
             camera2Session = null
