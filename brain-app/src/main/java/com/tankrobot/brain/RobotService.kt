@@ -172,6 +172,17 @@ class RobotService : Service() {
     private fun handleControllerAction(action: String, args: JSONObject, reply: (JSONObject) -> Unit) {
         try {
             when (action) {
+                "camera_profile_set" -> {
+                    val profile = args.optString("profile").trim().lowercase(java.util.Locale.US)
+                    if (profile !in setOf("economy", "balanced", "sharp")) {
+                        reply(JSONObject().put("ok", false)
+                            .put("reason", "Unsupported camera profile. Use economy, balanced or sharp."))
+                    } else {
+                        val settings = setCameraStreamProfile(profile)
+                        reply(JSONObject().put("ok", true).put("cameraStream", settings)
+                            .put("message", "Camera stream profile set to ${profile.uppercase(java.util.Locale.US)}"))
+                    }
+                }
                 "model_status" -> reply(JSONObject().put("ok", true)
                     .put("summary", models.summary()).put("inventory", models.report()))
                 "vision_start" -> {
