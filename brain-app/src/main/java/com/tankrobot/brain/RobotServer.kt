@@ -121,8 +121,11 @@ class RobotServer(
                 val calibrated = driveCalibration.apply(requestedRight, requestedLeft)
                 val right = calibrated.first
                 val left = calibrated.second
-                val ok = bridge.send(JSONObject().put("type", "drive").put("physicalRight", right).put("physicalLeft", left))
-                routeRecorder.recordDrive(right, left)
+                // Controller values are normalized to +/-100. Map them to firmware PWM only after trim.
+                val pwmRight = (right * 150 / 100).coerceIn(-150, 150)
+                val pwmLeft = (left * 150 / 100).coerceIn(-150, 150)
+                val ok = bridge.send(JSONObject().put("type", "drive").put("physicalRight", pwmRight).put("physicalLeft", pwmLeft))
+                routeRecorder.recordDrive(pwmRight, pwmLeft)
                 if (!ok) source.send(JSONObject().put("type", "warning").put("message", "ESP32 is not connected; drive command was not delivered"))
             }
             "arm" -> {
