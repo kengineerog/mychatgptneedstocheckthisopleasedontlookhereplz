@@ -162,8 +162,12 @@ for relative in ("setup-whisper.ps1", "brain-app/src/main/cpp/CMakeLists.txt",
                  "brain-app/src/main/cpp/whisper_jni.cpp", "brain-app/src/main/cpp/whisper_stub.cpp"):
     if not (ROOT / relative).is_file():
         errors.append(f"Missing Whisper native build file: {relative}")
+whisper_setup = read("setup-whisper.ps1")
+if "c331e9ca30b539cb5104150cabd654b6d6cd011c" not in whisper_setup:
+    errors.append("Local Whisper setup does not use the same pinned source commit as CI")
 workflow = read(".github/workflows/android-build.yml")
-for token in ("ndk;27.2.12479018", "cmake;3.22.1", "ggml-org/whisper.cpp", "-PwithWhisperNative=true",
+for token in ("ndk;27.2.12479018", "cmake;3.22.1", "ggml-org/whisper.cpp",
+              "c331e9ca30b539cb5104150cabd654b6d6cd011c", "-PwithWhisperNative=true",
               "tankrobot-v1.03-debug-apks-with-whisper"):
     if token not in workflow:
         errors.append(f"CI workflow is missing native Whisper validation step: {token}")
