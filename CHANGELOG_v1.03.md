@@ -28,6 +28,11 @@
 - Added camera output resolution, JPEG quality, measured publish FPS, last-frame bytes and published-frame count to live status.
 - Added tablet compact/detailed telemetry toggle for battery percentage/temperature, available RAM, app heap, CPU cores, thermal status, power-save mode and camera stream stats.
 
+## Remote camera controls and stream health
+- Added Economy/Balanced/Sharp phone-side JPEG profile controls directly to the tablet camera card; the tablet sends a validated profile request to Tank Brain and the selected profile appears in the next status telemetry.
+- Added rear/front frame-age and live-state telemetry. The tablet distinguishes LIVE, STALE and NO CAMERA FRAMES rather than treating an active Wi-Fi connection as proof of fresh video.
+- The rear-camera acquisition and preview pipeline remain unchanged.
+
 ## Heading compass
 - Added a compact, 16-tick mini compass directly under the tablet's rear camera feed.
 - Uses the existing Redmi rotation-vector IMU yaw relative to the saved chassis-forward mount reference; it is not an absolute magnetic-north compass.
