@@ -81,7 +81,7 @@ On the Redmi, open Tank Brain and tap **IMPORT / INSTALL MODEL FILES** to select
 
 ## Camera setup
 
-The Redmi's compute-node screen has **START CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens the rear-facing camera using the existing Camera2-first path with Camera1 compatibility fallback. The working camera capture and relay implementation is unchanged in v1.03. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
+The Redmi's compute-node screen has **START CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens the rear-facing camera using the existing Camera2-first path with Camera1 compatibility fallback. The camera acquisition path is unchanged in v1.03; the MJPEG presentation output now adds YOLO annotations when inference is active. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
 
 The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. The existing rear-camera capture path is preserved. When YOLO26 is running, detected-object boxes, labels and confidence are drawn on a cached presentation copy sent through MJPEG; raw camera frames remain unchanged.
 
