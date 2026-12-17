@@ -124,7 +124,11 @@ class CameraPreviewActivity : Activity() {
                 try {
                     val frameBitmap = view.bitmap ?: return
                     val key = if (cameraId == backId) "rear" else "front"
-                    CameraFrameStore.publish(key, frameBitmap)
+                    try {
+                        CameraFrameStore.publish(key, frameBitmap)
+                    } finally {
+                        if (!frameBitmap.isRecycled) frameBitmap.recycle()
+                    }
                     val frame = CameraFrameStore.snapshot(key)
                 } catch (_: Exception) { }
             }
