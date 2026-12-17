@@ -6,6 +6,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewParent;
+import android.view.View;
 
 /** API-21-compatible joystick that captures drags from its parent ScrollView. */
 public final class JoystickPad extends View {
@@ -91,8 +93,20 @@ public final class JoystickPad extends View {
         }
     }
 
+    /** Exposed to the parent ScrollView so it cannot steal a live joystick drag. */
+    public boolean isGestureActive() { return active; }
+
     private void captureParentGesture() {
-        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        requestAncestorInterception(true);
+    }
+
+    private void requestAncestorInterception(boolean disallow) {
+        ViewParent parent = getParent();
+        while (parent != null) {
+            parent.requestDisallowInterceptTouchEvent(disallow);
+            if (parent instanceof View) parent = ((View) parent).getParent();
+            else break;
+        }
     }
 
     private void updateFrom(float touchX, float touchY) {
@@ -116,7 +130,7 @@ public final class JoystickPad extends View {
         activePointerId = INVALID_POINTER;
         puckX = centerX;
         puckY = centerY;
-        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+        requestAncestorInterception(false);
         if (wasActive) listener.onMove(0, 0, false);
         invalidate();
     }
