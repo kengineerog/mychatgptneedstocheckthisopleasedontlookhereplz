@@ -85,6 +85,34 @@ class MainActivity : Activity() {
                 requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_PERMISSIONS)
             }
         })
+        root.addView(section("PHONE-SIDE STREAM COMPRESSION"))
+        root.addView(text(
+            "JPEG compression runs on this Redmi before frames are sent over Wi-Fi. Higher quality uses more bandwidth and encoding work; camera capture remains unchanged.",
+            12, false, 0xFF9CB0C2.toInt()
+        ))
+        val streamSettings = text("", 12, true, 0xFF20C5C2.toInt())
+        fun refreshStreamSettings() {
+            val settings = CameraFrameStore.settings()
+            streamSettings.text = "ACTIVE: " + settings.optString("profile").uppercase() +
+                "  •  " + settings.optInt("width") + "×" + settings.optInt("height") +
+                "  •  JPEG " + settings.optInt("jpegQuality")
+        }
+        root.addView(streamSettings)
+        val compressionButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        compressionButtons.addView(button("ECONOMY", 0xFF344B60.toInt()) {
+            RobotService.current?.setCameraStreamProfile("economy")
+            refreshStreamSettings()
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        compressionButtons.addView(button("BALANCED", 0xFF1769AA.toInt()) {
+            RobotService.current?.setCameraStreamProfile("balanced")
+            refreshStreamSettings()
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        compressionButtons.addView(button("SHARP", 0xFF25845A.toInt()) {
+            RobotService.current?.setCameraStreamProfile("sharp")
+            refreshStreamSettings()
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(compressionButtons)
+        refreshStreamSettings()
         root.addView(section("COMPUTE STATUS"))
         nodeDetails = text("Checking Brain services…", 12, false, 0xFFEAF2F8.toInt()).apply {
             setPadding(14, 12, 14, 12)
