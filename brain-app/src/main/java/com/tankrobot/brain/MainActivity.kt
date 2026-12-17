@@ -55,7 +55,7 @@ class MainActivity : Activity() {
         scroll.addView(root)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        root.addView(text("TANK ROBOT  /  V1.02", 12, true, 0xFF20C5C2.toInt()))
+        root.addView(text("TANK ROBOT  /  V1.03", 12, true, 0xFF20C5C2.toInt()))
         root.addView(text("TANK BRAIN", 32, true, 0xFFEAF2F8.toInt()))
         root.addView(text("ONBOARD COMPUTE NODE  •  REDMI NOTE 7 PRO", 12, true, 0xFF9CB0C2.toInt()))
         connectionStatus = text("Starting local services…", 16, true, 0xFFFFC266.toInt()).apply {
@@ -70,10 +70,10 @@ class MainActivity : Activity() {
         ))
         root.addView(section("CAMERA CAPTURE"))
         root.addView(text(
-            "Start the rear-facing camera here once the phone is mounted. The camera stays in the foreground while the tablet receives the local MJPEG feed on port 8766.",
+            "Start the camera here once the phone is mounted vertically. Preview rotation follows the phone display; use REAR or FRONT controls to switch cameras. The selected camera stays in the foreground while the tablet receives the local MJPEG feed on port 8766.",
             13, false, 0xFF9CB0C2.toInt()
         ))
-        root.addView(button("START REAR CAMERA STREAM", 0xFF1769AA.toInt()) {
+        root.addView(button("START CAMERA STREAM", 0xFF1769AA.toInt()) {
             if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                 startActivity(Intent(this, CameraPreviewActivity::class.java))
             } else {
@@ -132,6 +132,7 @@ class MainActivity : Activity() {
             appendLine("IMU: " + (if (imu.optBoolean("available")) "AVAILABLE" else "UNAVAILABLE"))
             appendLine("IMU MOUNT CALIBRATED: " + imu.optBoolean("calibrated"))
             appendLine("REAR FRAME AVAILABLE: " + CameraFrameStore.available("rear"))
+            appendLine("FRONT FRAME AVAILABLE: " + CameraFrameStore.available("front"))
             appendLine("ROUTE RECORDING: " + service.routes.isRecording())
         }
         modelDetails.text = service.models.summary()
