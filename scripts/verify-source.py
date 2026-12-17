@@ -20,7 +20,7 @@ camera_store = read("brain-app/src/main/java/com/tankrobot/brain/CameraFrameStor
 for token in ('"economy" -> { targetWidth = 320; targetHeight = 240; jpegQuality = 48 }',
               '"sharp" -> { targetWidth = 640; targetHeight = 480; jpegQuality = 88 }',
               'target.compress(Bitmap.CompressFormat.JPEG, quality, out)',
-              '.put("lastFrameBytes", lastFrameBytes)', '.put("fps",'):
+              '.put("lastFrameBytes", lastFrameBytes)', '.put("estimatedKbps",', '.put("fps",'):
     if token not in camera_store:
         errors.append(f"Phone-side camera compression/telemetry missing: {token}")
 phone_ui = read("brain-app/src/main/java/com/tankrobot/brain/MainActivity.kt")
