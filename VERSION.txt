@@ -1,3 +1,3 @@
-TankRobot v1.01.6
-Build line: v1.01.6
-Development release fixing LiteRT-LM and Android SDK compile errors from v1.01.5, with consistent APK version metadata and UI labels.
+TankRobot v1.02
+Build line: v1.02
+Camera-first RC field cockpit redesign for both Android controllers. Brain services and ESP32 firmware remain functionally unchanged.
