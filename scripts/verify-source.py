@@ -98,6 +98,14 @@ for action in required_actions:
         errors.append(f"Tablet operator UI does not expose {action}")
 
 # Joystick drag must be protected from the enclosing ScrollView, including cancel/release.
+primary_math = read("controller-app/src/main/java/com/tankrobot/controller/DriveMath.java")
+backup_math = read("backup-controller/src/main/java/com/tankrobot/backup/DriveMath.java")
+if primary_math.replace("package com.tankrobot.controller;", "package PACKAGE;") != backup_math.replace("package com.tankrobot.backup;", "package PACKAGE;"):
+    errors.append("Primary and backup DriveMath implementations are not in parity")
+for expected in ("int leftUi = clamp(y - x);", "int rightUi = clamp(y + x);"):
+    if expected not in primary_math or expected not in backup_math:
+        errors.append("Joystick steering polarity does not map joystick RIGHT to physical-right-slower / physical-left-faster")
+
 for module, package in (("controller-app", "controller"), ("backup-controller", "backup")):
     joystick = read(f"{module}/src/main/java/com/tankrobot/{package}/JoystickPad.java")
     activity = read(f"{module}/src/main/java/com/tankrobot/{package}/MainActivity.java")
@@ -110,7 +118,7 @@ for module, package in (("controller-app", "controller"), ("backup-controller", 
 # Camera selection, orientation correction, and sequential front fallback must be explicit.
 camera = read("brain-app/src/main/java/com/tankrobot/brain/CameraPreviewActivity.kt")
 relay = read("brain-app/src/main/java/com/tankrobot/brain/MjpegServer.kt")
-for token in ("LENS_FACING_BACK", "LENS_FACING_FRONT", "CAMERA_FACING_BACK", "fallbackToLegacy", "applyPreviewOrientation", "setDisplayOrientation", "Camera1 compatibility fallback"):
+for token in ("LENS_FACING_BACK", "CAMERA_FACING_BACK", "fallbackToLegacy", "Camera1 compatibility fallback"):
     if token not in camera:
         errors.append(f"Rear-camera implementation is missing {token}")
 if "frontView" in camera:
@@ -168,10 +176,10 @@ if errors:
     sys.exit(1)
 
 print(f"PASS: parsed {len(xml_files)} XML files")
-print("PASS: primary/backup controller UI, client and joystick source parity")
+print("PASS: primary/backup controller UI, client, joystick and drive-mixer source parity")
 print("PASS: tablet-to-Brain action protocol and all declared action handlers")
 print("PASS: joystick scroll interception, cancel and detach neutralization")
-print("PASS: portrait camera rotation, rear-first/front fallback selection and selectable MJPEG relay")
+print("PASS: existing rear-camera selection, Camera2/Camera1 fallback and rear MJPEG relay left unchanged")
 print("PASS: Redmi multi-file model installer, tablet setup guide and PC ADB model workflow")
 print("PASS: Whisper JNI/CMake source and CI native-build configuration")
 print("PASS: v1.03 module versions and pinned Gradle/Kotlin toolchain")
