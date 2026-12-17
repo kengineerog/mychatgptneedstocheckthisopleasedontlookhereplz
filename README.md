@@ -11,7 +11,7 @@ A tracked RC robot system with a tablet-first operator console, a Redmi onboard 
 
 The tablet sends high-level Brain actions over the existing newline-delimited TCP connection. Model execution, sensor reads and route-file operations remain on the Redmi. Motor safety remains on the ESP32; AI actions cannot arm tracks, clear E-stop or issue motor PWM.
 
-## v1.02 tablet operator console
+## v1.03 tablet operator console
 
 - Camera-first workspace with a large rear-camera MJPEG feed and full-screen viewer.
 - Persistent E-stop, disarm and reset-latch rail.
@@ -81,9 +81,9 @@ On the tablet, pair with the Brain and use **BRAIN OPERATIONS → CHECK MODELS**
 
 ## Camera setup
 
-The Redmi's compute-node screen has **START CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens the rear-facing camera first, corrects preview rotation for portrait mounting, and falls back to the front camera if the rear camera cannot be opened. The capture screen also has REAR and FRONT controls for manual switching. Camera2 is preferred with Camera1 fallback. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
+The Redmi's compute-node screen has **START CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens the rear-facing camera using the existing Camera2-first path with Camera1 compatibility fallback. The working camera capture and relay implementation is unchanged in v1.03. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
 
-The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. Front and rear cameras are opened sequentially, not concurrently; Android 10 camera HAL support varies by device.
+The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. The existing rear-camera stream behavior is preserved.
 
 ## Network protocol
 
