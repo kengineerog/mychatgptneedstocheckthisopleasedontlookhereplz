@@ -10,8 +10,8 @@ android {
         applicationId = "com.tankrobot.brain"
         minSdk = 29
         targetSdk = 35
-        versionCode = 107
-        versionName = "1.02"
+        versionCode = 108
+        versionName = "1.03"
         if (providers.gradleProperty("withWhisperNative").orNull == "true") {
             externalNativeBuild {
                 cmake {
