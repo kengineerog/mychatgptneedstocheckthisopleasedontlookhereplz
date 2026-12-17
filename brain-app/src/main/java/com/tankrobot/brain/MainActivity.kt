@@ -46,7 +46,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF080E16.toInt())
         }
-        val scroll = ScrollView(this).apply { fillViewport = true }
+        val scroll = ScrollView(this).apply { setFillViewport(true) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 22, 20, 28)
@@ -73,7 +73,7 @@ class MainActivity : Activity() {
             "Start the rear-facing camera here once the phone is mounted. The camera stays in the foreground while the tablet receives the local MJPEG feed on port 8766.",
             13, false, 0xFF9CB0C2.toInt()
         ))
-        root.addView(button("START REAR CAMERA STREAM", 0xFF1769AA) {
+        root.addView(button("START REAR CAMERA STREAM", 0xFF1769AA.toInt()) {
             if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                 startActivity(Intent(this, CameraPreviewActivity::class.java))
             } else {
@@ -92,7 +92,7 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFF111C29.toInt())
         }
         root.addView(modelDetails, matchWrap())
-        root.addView(button("REFRESH NODE STATUS", 0xFF344B60) { updateNodeStatus() })
+        root.addView(button("REFRESH NODE STATUS", 0xFF344B60.toInt()) { updateNodeStatus() })
         root.addView(text(
             "Model files are stored on this phone. The tablet can request model checks and start/stop supported runtimes remotely; download/export model files on the build PC and install them into the Brain model directory.",
             12, false, 0xFF9CB0C2.toInt()
