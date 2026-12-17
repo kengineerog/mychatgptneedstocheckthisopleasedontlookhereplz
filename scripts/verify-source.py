@@ -93,6 +93,13 @@ for module in ("brain-app", "controller-app", "backup-controller"):
     if 'versionName = "1.03"' not in gradle:
         errors.append(f"{module}: versionName is not 1.03")
 
+# Normalized tablet drive values are converted to bounded physical PWM on the Brain.
+robot_server = read("brain-app/src/main/java/com/tankrobot/brain/RobotServer.kt")
+for token in ("val pwmRight = (right * 150 / 100).coerceIn(-150, 150)",
+              "val pwmLeft = (left * 150 / 100).coerceIn(-150, 150)",
+              "put(\"physicalRight\", pwmRight)", "put(\"physicalLeft\", pwmLeft)"):
+    if token not in robot_server:
+        errors.append(f"Brain drive scaling missing bounded 150 PWM mapping: {token}")
 # Tablet -> Brain remote action protocol is wired end-to-end.
 server = read("brain-app/src/main/java/com/tankrobot/brain/RobotServer.kt")
 service = read("brain-app/src/main/java/com/tankrobot/brain/RobotService.kt")
