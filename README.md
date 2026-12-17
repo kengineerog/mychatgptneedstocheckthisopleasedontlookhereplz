@@ -36,15 +36,15 @@ The project uses AGP built-in Kotlin support and pins the Kotlin Gradle plugin t
 Open PowerShell in this folder and run:
 
 ```powershell
-.\\build-apks.ps1 -Clean -RunTests
+.\build-apks.ps1 -Clean -RunTests
 ```
 
 APKs are generated at:
-- `brain-app\\build\\outputs\\apk\\debug\\brain-app-debug.apk`
-- `controller-app\\build\\outputs\\apk\\debug\\controller-app-debug.apk`
-- `backup-controller\\build\\outputs\\apk\\debug\\backup-controller-debug.apk`
+- `brain-app\build\outputs\apk\debug\brain-app-debug.apk`
+- `controller-app\build\outputs\apk\debug\controller-app-debug.apk`
+- `backup-controller\build\outputs\apk\debug\backup-controller-debug.apk`
 
-Install with ` .\\install-apks.ps1 `.
+Install with ` .\install-apks.ps1 `.
 
 ## Network protocol
 - Brain TCP pairing/control: port 8765.
@@ -65,4 +65,4 @@ The Brain and both controllers must be on the same `ESP32-Tank` network. The Bra
 - The v1.02 Android controller UI has not yet been built or tested on physical devices. Run the clean build and unit tests before installing.
 
 ## Validation
-Run ` .\\build-apks.ps1 -Clean -RunTests ` on Windows with the requirements above. Use the offline simulator for initial control-mixer checks. Then verify pairing, camera relay, status freshness and disconnect behavior on the target devices before any supervised physical operation.
+Run ` .\build-apks.ps1 -Clean -RunTests ` on Windows with the requirements above. Use the offline simulator for initial control-mixer checks. Then verify pairing, camera relay, status freshness and disconnect behavior on the target devices before any supervised physical operation.
