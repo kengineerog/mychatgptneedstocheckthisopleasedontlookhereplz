@@ -195,7 +195,7 @@ class RobotService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
         disarm(); scheduler.shutdownNow(); discovery?.stop(); server.stop(); bridge.stop(); imu.stop()
-        vision.stop(); assistant.close(); whisper.close(); speech.close(); warnings.stop(); mjpegServer?.stop()
+        vision.shutdown(); assistant.close(); whisper.close(); speech.close(); warnings.stop(); mjpegServer?.stop()
         CameraFrameStore.clear(); releaseWakeLock(); current = null; super.onDestroy()
     }
 }
