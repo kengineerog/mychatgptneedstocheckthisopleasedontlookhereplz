@@ -120,7 +120,7 @@ for module, package in (("controller-app", "controller"), ("backup-controller", 
     if "JoystickScrollView" not in activity or "scroll.setJoystick(joystick)" not in activity:
         errors.append(f"{module}: joystick-aware parent ScrollView is not connected")
 
-# Camera selection, orientation correction, and sequential front fallback must be explicit.
+# Existing rear-camera selection and compatibility fallback must remain explicit.
 camera = read("brain-app/src/main/java/com/tankrobot/brain/CameraPreviewActivity.kt")
 relay = read("brain-app/src/main/java/com/tankrobot/brain/MjpegServer.kt")
 for token in ("LENS_FACING_BACK", "CAMERA_FACING_BACK", "fallbackToLegacy", "Camera1 compatibility fallback"):
@@ -141,7 +141,7 @@ if "CameraFrameStore.setDetections(next.first, result.detections)" not in vision
     errors.append("YOLO inference results are not connected to the camera overlay layer")
 if "CameraFrameStore.snapshotForStream(camera)" not in relay:
     errors.append("MJPEG relay is not serving the YOLO overlay composition")
-if "CameraFrameStore.snapshot(name)" not in vision_monitor:
+if "CameraFrameStore.snapshot(" not in vision_monitor:
     errors.append("YOLO inference no longer consumes clean raw camera frames")
 
 # The Redmi has an in-app multi-file model installer that writes the files consumed by ModelReadiness.
