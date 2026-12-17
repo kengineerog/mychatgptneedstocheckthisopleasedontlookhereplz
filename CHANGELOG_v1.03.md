@@ -1,5 +1,10 @@
 # TankRobot v1.03
 
+## Drivetrain output
+- Raised the firmware hard PWM ceiling from 120/255 to 150/255 (+25% available top output); the firmware remains the final limiter and the phone cannot exceed this cap.
+- Updated the tablet profiles to 40% ECO, 70% CRUISE and 100% HIGH; default profile is 70%.
+- Test the HIGH profile only with the robot on a clear, level surface and a supervised operator ready to stop it. Motor supply voltage and driver temperature still matter.
+
 ## Controller steering
 - Corrected joystick horizontal steering polarity in both tablet apps. Pushing right now commands the physical left track faster and physical right track slower; pushing left does the opposite.
 - Added regression tests for both steering directions and forward-plus-steering output.

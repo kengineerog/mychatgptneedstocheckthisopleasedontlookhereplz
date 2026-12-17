@@ -69,7 +69,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     }
     private int uiLeft, uiRight;
     private boolean driveTouchActive, joystickMode, headingHold;
-    private int speedPercent = 65;
+    private int speedPercent = 70;
     private double latestYaw, headingTarget;
     private long lastStatusAtMs;
     private boolean imuAvailable, imuBiasReady;
@@ -227,12 +227,12 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         // Drive station.
         LinearLayout driveCard = card();
         driveCard.addView(sectionHeader("DRIVE STATION", "DUAL TRACK CONTROL"));
-        speedLabel = text("CRUISE  /  65% OUTPUT CAP", 12, true, CYAN);
+        speedLabel = text("CRUISE  /  70% OUTPUT CAP", 12, true, CYAN);
         driveCard.addView(speedLabel);
         LinearLayout profiles = horizontal();
         profiles.addView(button("ECO\n40%", 0xFF344B60, v -> setSpeed(40)), weighted(1f, dp(54)));
-        profiles.addView(button("CRUISE\n65%", BLUE, v -> setSpeed(65)), weighted(1f, dp(54)));
-        profiles.addView(button("HIGH\n80%", 0xFF77511F, v -> setSpeed(80)), weighted(1f, dp(54)));
+        profiles.addView(button("CRUISE\n70%", BLUE, v -> setSpeed(70)), weighted(1f, dp(54)));
+        profiles.addView(button("HIGH\n100%", 0xFF77511F, v -> setSpeed(100)), weighted(1f, dp(54)));
         driveCard.addView(profiles);
         LinearLayout driveModes = horizontal();
         driveModes.addView(button("JOYSTICK", CYAN, v -> showJoystick(true)), weighted(1f, dp(44)));
@@ -557,7 +557,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     }
     private void setSpeed(int percent) {
         speedPercent = percent;
-        String mode = percent == 40 ? "ECO" : percent == 65 ? "CRUISE" : "HIGH";
+        String mode = percent == 40 ? "ECO" : percent == 70 ? "CRUISE" : "HIGH";
         speedLabel.setText(mode + "  /  " + percent + "% OUTPUT CAP");
     }
     private void toggleHeadingHold() {
