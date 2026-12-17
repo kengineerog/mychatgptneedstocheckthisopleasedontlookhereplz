@@ -46,5 +46,5 @@
 
 ## Compatibility / scope
 - All three apps use versionName 1.03 and versionCode 108.
-- Existing working camera capture path, ESP32 firmware, motor pin mapping, E-stop behavior and tablet-to-Brain protocol are unchanged.
+- Existing working camera capture path, motor pin mapping, E-stop behavior and tablet-to-Brain protocol are unchanged. ESP32 firmware only changes its maximum PWM clamp from 120/255 to 150/255; watchdog and E-stop logic remain unchanged.
 - CI compilation does not replace physical tests of YOLO overlay alignment, compass direction/mount calibration, torch ownership, Whisper inference or motor direction.
