@@ -126,6 +126,19 @@ if "frontView" in camera:
 if "/rear.mjpg" not in relay or "FRONT CAMERA</h3><img src='/front.mjpg'" in relay:
     errors.append("MJPEG landing page is missing its rear-first stream or exposes an invalid front embed")
 
+# YOLO boxes are composed only for the MJPEG presentation copy; raw frames remain clean for inference/routes.
+frame_store = read("brain-app/src/main/java/com/tankrobot/brain/CameraFrameStore.kt")
+vision_monitor = read("brain-app/src/main/java/com/tankrobot/brain/VisionMonitor.kt")
+for token in ("setDetections", "snapshotForStream", "BitmapFactory.decodeByteArray", "Canvas(bitmap)", "drawRect", "updatedAtMs"):
+    if token not in frame_store:
+        errors.append(f"Camera overlay layer is missing {token}")
+if "CameraFrameStore.setDetections(next.first, result.detections)" not in vision_monitor:
+    errors.append("YOLO inference results are not connected to the camera overlay layer")
+if "CameraFrameStore.snapshotForStream(camera)" not in relay:
+    errors.append("MJPEG relay is not serving the YOLO overlay composition")
+if "CameraFrameStore.snapshot(name)" not in vision_monitor:
+    errors.append("YOLO inference no longer consumes clean raw camera frames")
+
 # The Redmi has an in-app multi-file model installer that writes the files consumed by ModelReadiness.
 brain_ui = read("brain-app/src/main/java/com/tankrobot/brain/MainActivity.kt")
 for token in ("ONBOARD COMPUTE NODE", "START CAMERA STREAM", "IMPORT / INSTALL MODEL FILES",
@@ -179,7 +192,8 @@ print(f"PASS: parsed {len(xml_files)} XML files")
 print("PASS: primary/backup controller UI, client, joystick and drive-mixer source parity")
 print("PASS: tablet-to-Brain action protocol and all declared action handlers")
 print("PASS: joystick scroll interception, cancel and detach neutralization")
-print("PASS: existing rear-camera selection, Camera2/Camera1 fallback and rear MJPEG relay left unchanged")
+print("PASS: existing raw rear-camera capture and Camera2/Camera1 fallback left unchanged")
+print("PASS: YOLO bounding-box overlay is rendered only on the cached MJPEG copy")
 print("PASS: Redmi multi-file model installer, tablet setup guide and PC ADB model workflow")
 print("PASS: Whisper JNI/CMake source and CI native-build configuration")
 print("PASS: v1.03 module versions and pinned Gradle/Kotlin toolchain")
