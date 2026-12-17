@@ -285,11 +285,13 @@ class CameraPreviewActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
-        if (::backView.isInitialized && backView.isAvailable && backId != null && allowedIds?.contains(backId) == true) {
-            openCamera(backId!!, backView)
+        val back = backId
+        if (::backView.isInitialized && backView.isAvailable && back != null && allowedIds?.contains(back) == true) {
+            openCamera(back, backView)
         }
-        if (::frontView.isInitialized && frontView.isAvailable && frontId != null && allowedIds?.contains(frontId) == true) {
-            openCamera(frontId!!, frontView)
+        val front = frontId
+        if (::frontView.isInitialized && frontView.isAvailable && front != null && allowedIds?.contains(front) == true) {
+            openCamera(front, frontView)
         }
     }
 
