@@ -91,7 +91,10 @@ if "sendBrainAction" not in client or "sendBrainTrim" not in client:
 for action in required_actions:
     if f'"{action}"' not in service:
         errors.append(f"RobotService does not handle {action}")
-    if f'"{action}"' not in controller:
+    if action == "drive_trim_set":
+        if "sendBrainTrim" not in controller or '"drive_trim_set"' not in client:
+            errors.append("Tablet drivetrain trim sender is not wired to drive_trim_set")
+    elif f'"{action}"' not in controller:
         errors.append(f"Tablet operator UI does not expose {action}")
 
 # Joystick drag must be protected from the enclosing ScrollView, including cancel/release.
