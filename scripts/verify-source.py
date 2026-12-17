@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structural source checks for TankRobot v1.02; not a substitute for Gradle tests."""
+"""Structural source checks for TankRobot v1.03; not a substitute for Gradle tests."""
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -69,7 +69,7 @@ for module, package in (("controller-app", "controller"), ("backup-controller", 
 # Every v1.02 Android module advertises the same release identity.
 for module in ("brain-app", "controller-app", "backup-controller"):
     gradle = read(f"{module}/build.gradle.kts")
-    if 'versionName = "1.02"' not in gradle:
+    if 'versionName = "1.03"' not in gradle:
         errors.append(f"{module}: versionName is not 1.02")
 
 # Tablet -> Brain remote action protocol is wired end-to-end.
@@ -120,7 +120,7 @@ if "/rear.mjpg" not in relay or "FRONT CAMERA</h3><img src='/front.mjpg'" in rel
 
 # The Redmi is explicitly described as a compute node and exposes the rear capture launcher.
 brain_ui = read("brain-app/src/main/java/com/tankrobot/brain/MainActivity.kt")
-if "ONBOARD COMPUTE NODE" not in brain_ui or "START REAR CAMERA STREAM" not in brain_ui:
+if "ONBOARD COMPUTE NODE" not in brain_ui or "START CAMERA STREAM" not in brain_ui:
     errors.append("Tank Brain UI is not the simplified compute-node screen")
 
 # The model download/export/push workflow must be documented and available.
