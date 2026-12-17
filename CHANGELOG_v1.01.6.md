@@ -12,6 +12,12 @@
 - AI remains allowlisted and cannot issue direct motor commands.
 - Return-to-Home remains visual guidance only and operator-supervised.
 
+## Release consistency cleanup
+- Set all three APK modules to versionName `1.01.6` and versionCode `106`.
+- Updated the PowerShell build banner and README to identify v1.01.6 consistently.
+- Corrected the Brain UI to describe FunctionGemma's GPU-first initialization and CPU fallback accurately.
+- Removed a duplicate `minHeight` assignment from the Brain button helper.
+
 ## Validation
 - These changes address the five Kotlin compiler errors reported during the v1.01.5 build.
 - APK build and unit tests have **not** been run in this environment. Run `.\build-apks.ps1 -Clean -RunTests` locally to validate against the installed Android SDK and toolchain.
