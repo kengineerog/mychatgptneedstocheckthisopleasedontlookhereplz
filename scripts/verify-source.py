@@ -94,6 +94,7 @@ for module in ("brain-app", "controller-app", "backup-controller"):
         errors.append(f"{module}: versionName is not 1.03")
 
 # The Redmi Note 7 Pro is the dedicated 64-bit Brain target. Keep AI inference off the Adreno GPU.
+workflow = read(".github/workflows/android-build.yml")
 brain_gradle = read("brain-app/build.gradle.kts")
 yolo_engine = read("brain-app/src/main/java/com/tankrobot/brain/Yolo26LiteRtEngine.kt")
 function_gemma = read("brain-app/src/main/java/com/tankrobot/brain/FunctionGemmaAssistant.kt")
