@@ -1,4 +1,4 @@
-# TankRobot v1.02
+# TankRobot v1.03
 
 A tracked RC robot system with a tablet-first operator console, a Redmi onboard compute node, two legacy-compatible Android controller apps and an ESP32-S3 motor controller.
 
@@ -6,8 +6,8 @@ A tracked RC robot system with a tablet-first operator console, a Redmi onboard 
 
 - **Micromax CanvasTab P290 (Android 5.0.1 / API 21):** primary operator console. This is where the operator drives, views the camera, manages AI, controls routes, calibrates the robot, approves warnings and views diagnostics.
 - **Moto G (2nd generation / Android 6 / API 23):** backup operator console. It shares the same control and remote-feature UI as the Micromax.
-- **Redmi Note 7 Pro (Android 10 / API 29):** Tank Brain compute node. It hosts the local network services and executes camera capture/relay, YOLO inference, FunctionGemma, Whisper, TTS, IMU sampling, drivetrain calibration, warning-light pulse and route storage. Its UI is intentionally limited to node status and starting the rear camera capture.
-- **ESP32-S3:** existing motor-control firmware, watchdog, E-stop latch and PWM ceiling. v1.02 does not change firmware or pin mapping.
+- **Redmi Note 7 Pro (Android 10 / API 29):** Tank Brain compute node. It hosts the local network services and executes camera capture/relay, YOLO inference, FunctionGemma, Whisper, TTS, IMU sampling, drivetrain calibration, warning-light pulse and route storage. Its UI is intentionally limited to node status and starting the camera capture.
+- **ESP32-S3:** existing motor-control firmware, watchdog, E-stop latch and PWM ceiling. v1.03 does not change firmware or pin mapping.
 
 The tablet sends high-level Brain actions over the existing newline-delimited TCP connection. Model execution, sensor reads and route-file operations remain on the Redmi. Motor safety remains on the ESP32; AI actions cannot arm tracks, clear E-stop or issue motor PWM.
 
@@ -47,7 +47,8 @@ The project uses AGP built-in Kotlin support and pins the Kotlin Gradle plugin t
 Open PowerShell in the repository root:
 
 ```powershell
-.\build-apks.ps1 -Clean -RunTests
+.\setup-whisper.ps1
+.\build-apks.ps1 -Clean -RunTests -WithWhisper
 .\install-apks.ps1
 ```
 
@@ -76,13 +77,13 @@ adb devices
 
 Enable USB debugging on the Redmi and authorize the PC first. In `adb devices`, the Redmi must show `device`, not `unauthorized`. Full model details, caveats and optional Whisper native build are in [models/README.md](models/README.md).
 
-On the tablet, pair with the Brain and use **BRAIN OPERATIONS → CHECK MODELS**. Use **LOAD YOLO26n** or **LOAD FUNCTIONGEMMA ON BRAIN** only after the corresponding model file is present. Whisper also requires the optional native build; TTS uses the Android engine selected on the Redmi.
+On the tablet, pair with the Brain and use **BRAIN OPERATIONS → CHECK MODELS**. Use **LOAD YOLO26n** or **LOAD FUNCTIONGEMMA ON BRAIN** only after the corresponding model file is present. Whisper requires the native build. Run `setup-whisper.ps1`, install NDK 27.2.12479018 and CMake 3.22.1, then build with `-WithWhisper`; TTS uses the Android engine selected on the Redmi.
 
 ## Camera setup
 
-The Redmi's compute-node screen has **START REAR CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens only the rear-facing camera. It tries Camera2 first and falls back to Camera1 if the Redmi camera HAL rejects the Camera2 preview request. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
+The Redmi's compute-node screen has **START CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens the rear-facing camera first, corrects preview rotation for portrait mounting, and falls back to the front camera if the rear camera cannot be opened. The capture screen also has REAR and FRONT controls for manual switching. Camera2 is preferred with Camera1 fallback. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
 
-The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. Front+rear concurrent capture is deliberately disabled in this release because Android 10 has no public concurrent-camera-pair query and the Redmi HAL rejected the second/repeating stream in testing.
+The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. Front and rear cameras are opened sequentially, not concurrently; Android 10 camera HAL support varies by device.
 
 ## Network protocol
 
