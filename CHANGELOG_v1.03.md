@@ -22,6 +22,12 @@
 - Large model files are copied on a worker thread; failed replacement attempts preserve the previous installed model.
 - Existing Windows download/export/ADB push scripts remain available.
 
+## Camera stream quality and telemetry
+- Replaced fixed 320×240/JPEG 52 phone-side compression with persisted Redmi presets: Economy 320×240/JPEG 48, Balanced 640×480/JPEG 72, Sharp 640×480/JPEG 88.
+- Compression/downscaling happens on the Redmi before MJPEG transmission; camera capture/preview acquisition code remains unchanged.
+- Added camera output resolution, JPEG quality, measured publish FPS, last-frame bytes and published-frame count to live status.
+- Added tablet compact/detailed telemetry toggle for battery percentage/temperature, available RAM, app heap, CPU cores, thermal status, power-save mode and camera stream stats.
+
 ## Heading compass
 - Added a compact, 16-tick mini compass directly under the tablet's rear camera feed.
 - Uses the existing Redmi rotation-vector IMU yaw relative to the saved chassis-forward mount reference; it is not an absolute magnetic-north compass.
