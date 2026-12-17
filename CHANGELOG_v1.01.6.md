@@ -18,6 +18,11 @@
 - Corrected the Brain UI to describe FunctionGemma's GPU-first initialization and CPU fallback accurately.
 - Removed a duplicate `minHeight` assignment from the Brain button helper.
 
+## Final source audit corrections
+- Updated the foreground-service notification and APK installer completion message to v1.01.6.
+- Corrected the model inventory text: FunctionGemma attempts GPU first and falls back to CPU.
+- Updated the current install/test guide and feature-status document to v1.01.6; explicitly historical v1.01.5 validation/test-plan documents remain labeled as historical records.
+
 ## Validation
 - These changes address the five Kotlin compiler errors reported during the v1.01.5 build.
 - APK build and unit tests have **not** been run in this environment. Run `.\build-apks.ps1 -Clean -RunTests` locally to validate against the installed Android SDK and toolchain.
