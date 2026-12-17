@@ -1,39 +1,67 @@
-# TankRobot v1.01 model files
+# TankRobot v1.02 model installation
 
-Model weights are deliberately not bundled inside the source ZIP. They are large, separately licensed artifacts. Download only the model files you intend to use and inspect each model card/license before redistribution.
+Model weights are not bundled in the source repository. They are large, separately licensed artifacts. The Redmi Note 7 Pro is the model host; the tablet requests checks and runtime actions remotely.
 
-## Expected local filenames
+## Expected files on the Redmi
 
 | Destination filename | Model | Runtime | Notes |
 |---|---|---|---|
-| `yolo26n.tflite` | YOLO26n | LiteRT | Export FP32, 640x640 end-to-end. Brain tries GPU, then CPU. |
-| `functiongemma-270m.litertlm` | FunctionGemma 270M | LiteRT-LM | Community converted export; CPU backend. Not an official Google release. |
-| `ggml-tiny.en.bin` | Whisper Tiny English | whisper.cpp | Requires optional JNI native build. |
+| `yolo26n.tflite` | YOLO26n | LiteRT | Export FP32, 640×640, end-to-end. Brain attempts GPU, then CPU. |
+| `functiongemma-270m.litertlm` | FunctionGemma 270M | LiteRT-LM | Community-converted artifact, not an official Google LiteRT-LM release. Check its model card/license. |
+| `ggml-tiny.en.bin` | Whisper Tiny English | whisper.cpp | Requires optional JNI/native build; English-only. |
 
-Run from the repository root:
+## Download, export and push from Windows
+
+Run these commands from the repository root:
 
 ```powershell
 .\scripts\setup-models.ps1
 .\scripts\export-yolo26n.ps1
-```
-
-Then connect the Redmi with USB debugging enabled and run:
-
-```powershell
+adb devices
 .\scripts\push-models.ps1
 ```
 
-The destination is `/sdcard/Android/data/com.tankrobot.brain/files/models/`.
+1. `setup-models.ps1` downloads FunctionGemma and the pinned Whisper Tiny English weights into `models\downloaded\`.
+2. `export-yolo26n.ps1` creates `.venv-yolo`, installs Ultralytics, downloads `yolo26n.pt` if needed, exports it to FP32 LiteRT/TFLite at 640×640 and copies the output into `models\downloaded\yolo26n.tflite`.
+3. Enable USB debugging on the Redmi, connect it by USB, accept the RSA prompt, and ensure `adb devices` reports the device state as `device`.
+4. Run `push-models.ps1`. It asks for the exact Redmi serial and copies available files to:
 
-## Sources
+```text
+/sdcard/Android/data/com.tankrobot.brain/files/models/
+```
+
+The script skips absent files, so run the YOLO export before pushing if you want all three models installed. It prints the Whisper SHA-256 and checks it against the pinned expected checksum.
+
+## Use the models from the tablet
+
+Pair the Micromax controller with Tank Brain, then open **BRAIN OPERATIONS**:
+
+- **CHECK MODELS** reports file presence and whether the Whisper native library was built.
+- **LOAD YOLO26n** starts the inference runtime on the Redmi.
+- **LOAD FUNCTIONGEMMA ON BRAIN** initializes LiteRT-LM on the Redmi; ask prompts from the tablet after it reports ready.
+- **BRAIN PUSH-TO-TALK** records on the Redmi microphone and transcribes locally. It requires microphone permission and the optional native build.
+- **TEST BRAIN SPEAKER** sends TTS to the Redmi's selected Android text-to-speech engine.
+
+A model file being present does not guarantee its export tensor layout, runtime backend, GPU driver or memory use will be compatible with this phone. Check action results and diagnostics rather than assuming success.
+
+## Optional Whisper native build
+
+Whisper model weights alone are insufficient. Run the repository's Whisper setup script and build with the optional native flag:
+
+```powershell
+.\setup-whisper.ps1
+.\build-apks.ps1 -Clean -RunTests -WithWhisper
+```
+
+The exact native dependencies/toolchain are documented by the setup script and whisper.cpp source. Keep the ordinary build path available if the native dependency setup fails.
+
+## Sources and licensing
 
 - YOLO26n LiteRT export: https://docs.ultralytics.com/integrations/google-tflite/
-- FunctionGemma 270M LiteRT-LM community conversion: https://huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM
-- Whisper.cpp Android and model instructions: https://github.com/ggml-org/whisper.cpp/tree/master/examples
-- Whisper tiny.en pinned model: https://huggingface.co/ggerganov/whisper.cpp/resolve/0b364b566045a405be7225ee1e415a073e04da77/ggml-tiny.en.bin
+- FunctionGemma 270M community LiteRT-LM conversion: https://huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM
+- Whisper.cpp Android/native instructions: https://github.com/ggml-org/whisper.cpp/tree/master/examples
+- Whisper Tiny English pinned model: https://huggingface.co/ggerganov/whisper.cpp/resolve/0b364b566045a405be7225ee1e415a073e04da77/ggml-tiny.en.bin
 
 ## Phonon TTS
 
-Tank Brain calls Android `TextToSpeech`. To use Phonon 31M, install an Android TTS provider that packages the Phonon model and select it under Android Text-to-Speech settings. The app uses the phone's selected default engine; it does not embed or silently install third-party model weights.
-
-Do not install an engine APK from an untrusted mirror. Check its package source, minimum Android version, signatures and license before use.
+Phonon 31M is not downloaded by these scripts. Tank Brain uses Android `TextToSpeech` and the phone's selected default engine. Install a compatible provider from a trusted source and select it in Android Text-to-Speech settings; do not install APKs from untrusted mirrors.
