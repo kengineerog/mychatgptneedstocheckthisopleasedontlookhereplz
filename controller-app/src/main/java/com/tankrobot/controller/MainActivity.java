@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -50,6 +51,19 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     private JoystickPad joystick;
     private WebView liveCameras;
     private LinearLayout root;
+    private TextView brainConsoleOutput;
+    private EditText brainPromptInput;
+
+    /** Parent scroll container never intercepts while the joystick owns a pointer. */
+    private static final class JoystickScrollView extends ScrollView {
+        private JoystickPad activeJoystick;
+        JoystickScrollView(android.content.Context context) { super(context); setFillViewport(true); }
+        void setJoystick(JoystickPad value) { activeJoystick = value; }
+        @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+            if (activeJoystick != null && activeJoystick.isGestureActive()) return false;
+            return super.onInterceptTouchEvent(event);
+        }
+    }
     private int uiLeft, uiRight;
     private boolean driveTouchActive, joystickMode, headingHold;
     private int speedPercent = 65;
@@ -111,8 +125,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         safety.addView(resetLatch, weighted(1f, dp(52)));
         page.addView(safety, matchWrap());
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
+        JoystickScrollView scroll = new JoystickScrollView(this);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(wide ? 16 : 11), dp(12), dp(wide ? 16 : 11), dp(22));
@@ -232,6 +245,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
             } else stopDriveHeartbeatAndZero();
         });
         joystick.setVisibility(View.GONE);
+        scroll.setJoystick(joystick);
         driveCard.addView(joystick, new LinearLayout.LayoutParams(-1, dp(245)));
 
         LinearLayout sticks = new LinearLayout(this);
@@ -305,8 +319,55 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         telemetryCard.addView(text(deviceDescription(), 10, false, MUTED));
         secondary.addView(telemetryCard, withTop(matchWrap(), 10));
 
+        // Operator features live on the tablet; execution stays on the Redmi Brain.
+        LinearLayout brainOps = card();
+        brainOps.addView(sectionHeader("BRAIN OPERATIONS", "REMOTE COMPUTE"));
+        brainOps.addView(text("The tablet is the operator console. AI inference, model loading, microphone capture, speech, IMU sampling and route storage execute on the Redmi Brain.", 10, false, MUTED));
+        LinearLayout modelActions = horizontal();
+        modelActions.addView(button("CHECK MODELS", 0xFF344B60, v -> requestBrain("model_status", null)), weighted(1f, dp(46)));
+        modelActions.addView(button("LOAD YOLO26n", BLUE, v -> requestBrain("vision_start", null)), weighted(1f, dp(46)));
+        modelActions.addView(button("STOP YOLO", 0xFF35485B, v -> requestBrain("vision_stop", null)), weighted(1f, dp(46)));
+        brainOps.addView(modelActions);
+        brainOps.addView(button("LOAD FUNCTIONGEMMA ON BRAIN", 0xFF554477, v -> requestBrain("functiongemma_load", null)));
+        brainPromptInput = new EditText(this);
+        brainPromptInput.setMinLines(2);
+        brainPromptInput.setHint("Ask FunctionGemma running on the Redmi…");
+        styleInput(brainPromptInput);
+        brainOps.addView(brainPromptInput, matchWrap());
+        brainOps.addView(button("ASK FUNCTIONGEMMA", 0xFF554477, v ->
+                requestBrain("functiongemma_ask", brainPromptInput.getText().toString())));
+        LinearLayout speechActions = horizontal();
+        speechActions.addView(button("BRAIN PUSH-TO-TALK", 0xFF344B60, v -> requestBrain("whisper_transcribe", null)), weighted(1f, dp(46)));
+        speechActions.addView(button("TEST BRAIN SPEAKER", 0xFF344B60, v -> requestBrain("tts_test", "Tank Brain speech test. Motors remain disarmed.")), weighted(1f, dp(46)));
+        brainOps.addView(speechActions);
+        LinearLayout routeActions = horizontal();
+        routeActions.addView(button("START ROUTE LOG", 0xFF286B50, v -> requestBrain("route_start", null)), weighted(1f, dp(46)));
+        routeActions.addView(button("STOP ROUTE LOG", 0xFF35485B, v -> requestBrain("route_stop", null)), weighted(1f, dp(46)));
+        routeActions.addView(button("LIST ROUTES", 0xFF344B60, v -> requestBrain("route_list", null)), weighted(1f, dp(46)));
+        brainOps.addView(routeActions);
+        LinearLayout sensorActions = horizontal();
+        sensorActions.addView(button("IMU STATUS", 0xFF344B60, v -> requestBrain("imu_status", null)), weighted(1f, dp(46)));
+        sensorActions.addView(button("CALIBRATE MOUNT", 0xFF77511F, v -> requestBrain("imu_calibrate_mount", null)), weighted(1f, dp(46)));
+        sensorActions.addView(button("COMPARE ROUTE", 0xFF344B60, v -> requestBrain("route_compare", null)), weighted(1f, dp(46)));
+        brainOps.addView(sensorActions);
+        brainOps.addView(button("FULL BRAIN DIAGNOSTICS", 0xFF344B60, v -> requestBrain("system_diagnostics", null)));
+        brainConsoleOutput = text("Brain action results will appear here. Pair with Tank Brain to enable remote operations.", 10, false, MUTED);
+        brainConsoleOutput.setPadding(dp(10), dp(10), dp(10), dp(10));
+        brainConsoleOutput.setBackground(roundRect(0xFF0D1722, LINE, 8));
+        brainOps.addView(brainConsoleOutput);
+        secondary.addView(brainOps, withTop(matchWrap(), 10));
+
         setContentView(page);
         setSpeed(speedPercent);
+    }
+
+    private void requestBrain(String action, String argument) {
+        if (client == null || !client.isPaired()) {
+            toast("Pair the tablet with Tank Brain first.");
+            return;
+        }
+        if (brainConsoleOutput != null) brainConsoleOutput.setText("Sending " + action + " to the Redmi Brain…");
+        client.sendBrainAction(action, argument);
     }
 
     private String cameraUrl() { return "http://" + brainIp + ":8766/"; }
@@ -547,11 +608,24 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                         "  •  gyro ready " + imuBiasReady +
                         "\nIMU MOUNT  " + (imu != null && imu.optBoolean("calibrated") ? "CALIBRATED" : "NOT CALIBRATED") +
                         "\nCAMERA RELAY  " + cameraUrl());
+                JSONObject models = value.optJSONObject("models");
+                String modelSummary = models == null ? "Model inventory not reported yet" :
+                        "YOLO26n: " + models.optBoolean("yolo26nPresent") +
+                        "  •  FunctionGemma: " + models.optBoolean("functionGemmaPresent") +
+                        "  •  Whisper: " + models.optBoolean("whisperTinyPresent") +
+                        "  •  Whisper native: " + models.optBoolean("whisperNativeBuilt");
                 String visionMessage = vision != null ? vision.optString("message", "No vision status") : "Vision not active";
-                aiSummary.setText("YOLO / VISION\n" + visionMessage +
-                        "\n\nFUNCTIONGEMMA\nRuns on Tank Brain when configured; actions are allowlisted and advisory." +
-                        "\n\nROUTE GUIDANCE\nSupervised visual guide only. No autonomous motor movement.");
+                aiSummary.setText("BRAIN COMPUTE / MODELS\\n" + modelSummary +
+                        "\\n\\nYOLO / VISION\\n" + visionMessage +
+                        "\\n\\nFUNCTIONGEMMA\\nRemote model hosted and executed on Tank Brain." +
+                        "\\n\\nROUTE GUIDANCE\\nSupervised visual guide only. No autonomous motor movement.");
                 cameraCaption.setText("CAMERA RELAY  •  " + (espConnected ? "BRAIN LINK ONLINE" : "WAITING FOR BRAIN / ESP32"));
+            } else if ("brain_action_result".equals(type)) {
+                String action = value.optString("action", "Brain action");
+                JSONObject result = value.optJSONObject("result");
+                String pretty = result != null ? result.toString(2) : value.toString();
+                if (brainConsoleOutput != null) brainConsoleOutput.setText(action.toUpperCase(java.util.Locale.US) + "\\n" + pretty);
+                toast(action.replace('_', ' ') + (result != null && result.optBoolean("ok", false) ? " completed" : " returned"));
             } else if ("busy".equals(type)) {
                 toast(value.optString("reason", "Another controller is connected"));
             } else if ("warning".equals(type)) {
