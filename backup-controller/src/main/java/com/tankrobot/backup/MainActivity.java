@@ -325,6 +325,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         LinearLayout brainOps = card();
         brainOps.addView(sectionHeader("BRAIN OPERATIONS", "REMOTE COMPUTE"));
         brainOps.addView(text("The tablet is the operator console. AI inference, model loading, microphone capture, speech, IMU sampling and route storage execute on the Redmi Brain.", 10, false, MUTED));
+        brainOps.addView(button("MODEL INSTALL / SETUP GUIDE", BLUE, v -> showModelInstallGuide()));
         LinearLayout modelActions = horizontal();
         modelActions.addView(button("CHECK MODELS", 0xFF344B60, v -> requestBrain("model_status", null)), weighted(1f, dp(46)));
         modelActions.addView(button("LOAD YOLO26n", BLUE, v -> requestBrain("vision_start", null)), weighted(1f, dp(46)));
@@ -413,6 +414,15 @@ public class MainActivity extends Activity implements RobotClient.Listener {
 
         setContentView(page);
         setSpeed(speedPercent);
+    }
+
+
+    private void showModelInstallGuide() {
+        new AlertDialog.Builder(this)
+                .setTitle("Install models on Tank Brain")
+                .setMessage("ON THE REDMI NOTE 7 PRO\nOpen Tank Brain and tap IMPORT / INSTALL MODEL FILES. Select one or more files from Downloads or local storage. Keep these exact filenames:\n• yolo26n.tflite\n• functiongemma-270m.litertlm\n• ggml-tiny.en.bin\n\nFROM YOUR WINDOWS BUILD PC\nRun scripts/setup-models.ps1 and scripts/export-yolo26n.ps1, connect the Redmi with USB debugging, then run scripts/push-models.ps1.\n\nWhisper additionally needs setup-whisper.ps1 and a build made with -WithWhisper. Model files are stored on the Redmi; this tablet only controls their runtimes.")
+                .setPositiveButton("GOT IT", null)
+                .show();
     }
 
     private void requestBrain(String action, String argument) {
