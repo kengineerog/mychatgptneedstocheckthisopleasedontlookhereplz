@@ -6,7 +6,7 @@
 | Tablet-first operator console | Implemented in source | Micromax primary; Moto backup. Redmi is the compute node. |
 | ESP32 bridge | Implemented in source | Requires the existing ESP32 firmware and local Wi-Fi link. |
 | E-stop/disarm UI | Implemented | Persistent rail; ESP32 remains authoritative. |
-| Camera viewer | Implemented in source | Tablet displays the Brain's local rear MJPEG stream; YOLO26 boxes, labels and confidence are overlaid when inference is running. Compact chassis-relative IMU compass sits below the feed. Redmi-side Economy/Balanced/Sharp JPEG compression and camera FPS/size telemetry are available. |
+| Camera viewer | Implemented in source | Tablet displays the Brain's local rear MJPEG stream; YOLO26 boxes, labels and confidence are overlaid when inference is running. Compact chassis-relative IMU compass sits below the feed. Economy/Balanced/Sharp JPEG profiles can be changed remotely from the tablet or Redmi. Rear-frame age telemetry explicitly distinguishes LIVE, STALE and NO CAMERA FRAMES. |
 | Camera capture | Existing working v1.02 path preserved | Rear-camera capture path and source frames are unchanged; the MJPEG presentation copy can include YOLO annotations. |
 | Dual vertical sliders | Implemented | UI LEFT maps to physical RIGHT / Driver 1; UI RIGHT maps to physical LEFT / Driver 2. |
 | Joystick | Implemented | Tested differential mixer; parent ScrollView explicitly refuses interception during live joystick gestures. Multi-pointer and cancel-to-neutral paths included. |
