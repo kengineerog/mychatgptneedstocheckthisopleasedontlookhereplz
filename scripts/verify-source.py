@@ -132,7 +132,7 @@ service = read("brain-app/src/main/java/com/tankrobot/brain/RobotService.kt")
 controller = primary_main
 client = read("controller-app/src/main/java/com/tankrobot/controller/RobotClient.java")
 required_actions = (
-    "model_status", "vision_start", "vision_stop", "functiongemma_load",
+    "model_status", "camera_profile_set", "vision_start", "vision_stop", "functiongemma_load",
     "functiongemma_ask", "whisper_transcribe", "tts_test", "route_start",
     "route_stop", "route_list", "route_compare", "imu_status",
     "imu_calibrate_mount", "drive_trim_set", "warning_show", "warning_stop",
@@ -148,6 +148,9 @@ for action in required_actions:
     if action == "drive_trim_set":
         if "sendBrainTrim" not in controller or '"drive_trim_set"' not in client:
             errors.append("Tablet drivetrain trim sender is not wired to drive_trim_set")
+    elif action == "camera_profile_set":
+        if "sendCameraProfile" not in client or "requestCameraProfile" not in controller:
+            errors.append("Tablet camera profile controls are not wired to camera_profile_set")
     elif f'"{action}"' not in controller:
         errors.append(f"Tablet operator UI does not expose {action}")
 
@@ -173,6 +176,22 @@ for module, package in (("controller-app", "controller"), ("backup-controller", 
             errors.append(f"{module}: JoystickPad is missing {token}")
     if "JoystickScrollView" not in activity or "scroll.setJoystick(joystick)" not in activity:
         errors.append(f"{module}: joystick-aware parent ScrollView is not connected")
+
+# Rear-camera frame freshness is exposed and rendered as LIVE/STALE, independent of Wi-Fi link state.
+camera_store = read("brain-app/src/main/java/com/tankrobot/brain/CameraFrameStore.kt")
+for token in ('put("rearAgeMs", rearAgeMs)', 'put("rearLive", rearLive)', 'rearAgeMs in 0L..1500L'):
+    if token not in camera_store:
+        errors.append(f"Rear camera freshness telemetry is missing {token}")
+for relative in ("controller-app/src/main/java/com/tankrobot/controller/MainActivity.java",
+                 "backup-controller/src/main/java/com/tankrobot/backup/MainActivity.java"):
+    content = read(relative)
+    for token in ("requestCameraProfile(\"economy\")", "requestCameraProfile(\"balanced\")",
+                  "requestCameraProfile(\"sharp\")", 'cameraStream.optLong("rearAgeMs", -1L)',
+                  'cameraStream.optBoolean("rearLive")', "STREAM STALE"):
+        if token not in content:
+            errors.append(f"{relative}: remote camera profile/stream health UI missing {token}")
+if '"camera_profile_set"' not in service or "setCameraStreamProfile(profile)" not in service:
+    errors.append("Brain does not apply validated remote camera profile changes")
 
 # Existing rear-camera selection and compatibility fallback must remain explicit.
 camera = read("brain-app/src/main/java/com/tankrobot/brain/CameraPreviewActivity.kt")
