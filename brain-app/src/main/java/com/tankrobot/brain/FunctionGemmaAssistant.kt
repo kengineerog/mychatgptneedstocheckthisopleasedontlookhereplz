@@ -113,7 +113,7 @@ class FunctionGemmaAssistant(context: Context, private val execute: (String, JSO
                     toolResponses += Content.ToolResponse(call.name, toolResult.toString())
                 }
                 val final = chat.sendMessage(Message.tool(Contents.of(toolResponses)))
-                callback(final.text.ifBlank { final.toString() })
+                callback(final.toString().ifBlank { "Model returned an empty response." })
             } catch (e: Exception) {
                 callback("FunctionGemma error: ${e.message}")
             }
