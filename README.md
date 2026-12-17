@@ -1,4 +1,4 @@
-# TankRobot v1.01.5
+# TankRobot v1.01.6
 
 A separate development copy based on v1.01. The original v1.01 project remains untouched.
 
@@ -6,7 +6,7 @@ A separate development copy based on v1.01. The original v1.01 project remains u
 - **Redmi Note 7 Pro (Android 10 / API 29):** Tank Brain, local TCP service, camera relay, IMU, route records and optional AI runtimes.
 - **Micromax CanvasTab P290 (Android 5.0.1 / API 21):** primary controller.
 - **Moto G (2nd generation / Android 6 / API 23):** backup controller.
-- **ESP32-S3:** existing motor-control firmware, watchdog, E-stop latch and PWM ceiling. v1.01.5 does not change firmware or pin mapping.
+- **ESP32-S3:** existing motor-control firmware, watchdog, E-stop latch and PWM ceiling. v1.01.6 does not change firmware or pin mapping.
 
 ## Build requirements
 - JDK 17 or newer.
