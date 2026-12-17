@@ -707,11 +707,13 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                             .append("\nPOWER SAVE  ").append(diagnostics.optBoolean("powerSaveMode"));
                 }
                 telemetry.setText(telemetryText.toString());
-                cameraCaption.setText(cameraStream == null ? "CAMERA RELAY  •  " + cameraUrl() :
-                        "CAMERA  •  " + cameraStream.optString("profile").toUpperCase(java.util.Locale.US) +
+                cameraCaption.setText(cameraStream == null
+                        ? "CAMERA RELAY  •  " + (espConnected ? "BRAIN LINK ONLINE  •  " + cameraUrl() : "WAITING FOR BRAIN / ESP32")
+                        : "CAMERA  •  " + cameraStream.optString("profile").toUpperCase(java.util.Locale.US) +
                         "  •  " + cameraStream.optInt("width") + "×" + cameraStream.optInt("height") +
                         "  •  JPEG " + cameraStream.optInt("jpegQuality") +
-                        "  •  " + cameraStream.optDouble("fps", 0) + " FPS");
+                        "  •  " + cameraStream.optDouble("fps", 0) + " FPS" +
+                        "  •  " + (espConnected ? "BRAIN LINK ONLINE" : "BRAIN LINK OFFLINE"));
                 JSONObject calibration = value.optJSONObject("driveCalibration");
                 if (calibration != null && brainRightTrim != null && brainLeftTrim != null) {
                     int right = (int)Math.round(calibration.optDouble("physicalRightGain", 1.0) * 100.0) - 80;
@@ -730,7 +732,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                         "\n\nYOLO / VISION\n" + visionMessage +
                         "\n\nFUNCTIONGEMMA\nRemote model hosted and executed on Tank Brain." +
                         "\n\nROUTE GUIDANCE\nSupervised visual guide only. No autonomous motor movement.");
-                cameraCaption.setText("CAMERA RELAY  •  " + (espConnected ? "BRAIN LINK ONLINE" : "WAITING FOR BRAIN / ESP32"));
+
             } else if ("brain_action_result".equals(type)) {
                 String action = value.optString("action", "Brain action");
                 JSONObject result = value.optJSONObject("result");
