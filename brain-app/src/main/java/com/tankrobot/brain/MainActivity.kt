@@ -66,6 +66,10 @@ class MainActivity : Activity() {
         safetyBar.addView(button("DISARM BOTH", 0xFF455A64.toInt()) {
             RobotService.current?.disarm(); show("Disarm sent.")
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        safetyBar.addView(button("RESET LATCH", 0xFF8A4B08.toInt()) {
+            RobotService.current?.resetEmergencyStop()
+            show("Reset requested. Tracks remain disarmed.")
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(safetyBar, LinearLayout.LayoutParams(-1, -2))
 
         val scroll = ScrollView(this)
@@ -76,9 +80,9 @@ class MainActivity : Activity() {
         }
         scroll.addView(root)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(text("TANK BRAIN  v1.01.6", 26, true))
+        root.addView(text("TANK BRAIN  /  v1.02", 26, true))
         root.addView(text("REDMI NOTE 7 PRO  •  ONBOARD ROBOT COMPUTER", 12, true).apply { setTextColor(0xFF8FA6BA.toInt()) })
-        root.addView(text("LOCAL-FIRST CONTROL CENTER", 11, true).apply { setTextColor(0xFF22B8A5.toInt()); setPadding(0, 2, 0, 12) })
+        root.addView(text("LOCAL-FIRST MISSION CONTROL", 11, true).apply { setTextColor(0xFF22B8A5.toInt()); setPadding(0, 2, 0, 12) })
         status = text("Starting local robot services…", 16, true).apply { setPadding(0, 14, 0, 8) }
         root.addView(status)
         details = text("", 13, false)
@@ -90,7 +94,35 @@ class MainActivity : Activity() {
         output.setBackgroundColor(0xFF17232F.toInt())
         root.addView(output)
 
-        root.addView(section("01  •  SAFETY & CONTROL AUTHORITY"))
+        // Compact jump navigation keeps the Brain's long-running tools discoverable.
+        val sectionAnchors = linkedMapOf<String, TextView>()
+        val navigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 8, 0, 8)
+        }
+        fun addNav(label: String, key: String) {
+            val item = button(label, 0xFF24445A.toInt()) {
+                val anchor = sectionAnchors[key]
+                if (anchor != null) scroll.post { scroll.smoothScrollTo(0, anchor.top) }
+            }.apply { textSize = 10f; minHeight = 42 }
+            navigation.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                setMargins(2, 0, 2, 0)
+            })
+        }
+        addNav("STATUS", "STATUS")
+        addNav("VISION", "VISION")
+        addNav("AI", "AI")
+        addNav("ROUTES", "ROUTES")
+        addNav("SYSTEM", "SYSTEM")
+        root.addView(navigation, matchWrap())
+
+        fun addSection(key: String, title: String) {
+            val heading = section(title)
+            sectionAnchors[key] = heading
+            root.addView(heading)
+        }
+
+        addSection("STATUS", "01  •  SAFETY & CONTROL AUTHORITY")
         root.addView(button("EMERGENCY STOP", 0xFFB3261E.toInt()) {
             RobotService.current?.emergencyStop(); show("E-stop sent. Check ESP32 status.")
         })
@@ -100,7 +132,7 @@ class MainActivity : Activity() {
         root.addView(button("DISARM BOTH TRACKS", 0xFF455A64.toInt()) { RobotService.current?.disarm(); show("Disarm sent.") })
         root.addView(text("The Brain never overrides the ESP32 E-stop, watchdog, arm latch, PWM ceiling or command timeout. AI tools cannot issue motor PWM.", 12, false))
 
-        root.addView(section("02  •  CAMERAS & VISION"))
+        addSection("VISION", "02  •  CAMERAS & VISION")
         root.addView(button("OPEN FRONT + REAR CAMERA PREVIEW / STREAM") {
             if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                 startActivity(Intent(this, CameraPreviewActivity::class.java))
@@ -114,7 +146,7 @@ class MainActivity : Activity() {
         root.addView(button("SHOW VISION RESULTS") { output.text = RobotService.current?.visionStatus()?.toString(2) ?: "Service starting" })
         root.addView(text("Camera preview frames are relayed to controllers on TCP port 8766 while this preview activity is open. Concurrent camera use depends on the Redmi's Camera2 HAL. Actual coverage must be measured; two cameras do not guarantee a continuous 270° view.", 12, false))
 
-        root.addView(section("03  •  SENSORS & CALIBRATION"))
+        addSection("SYSTEM", "03  •  SENSORS & CALIBRATION")
         root.addView(button("CAPTURE FIXED PHONE MOUNT REFERENCE") {
             val ok = RobotService.current?.calibrateMount() == true
             show(if (ok) "Phone mount orientation saved. Keep the mount fixed." else "IMU orientation is unavailable.")
@@ -151,7 +183,7 @@ class MainActivity : Activity() {
             show("Saved manual track trim. Values are multipliers only, not measured wheel speed.")
         })
 
-        root.addView(section("04  •  ROUTES & RETURN GUIDANCE"))
+        addSection("ROUTES", "04  •  ROUTES & RETURN GUIDANCE")
         routeButton = button("START ROUTE RECORDING") {
             val svc = RobotService.current ?: return@button
             if (svc.routes.isRecording()) {
@@ -168,9 +200,9 @@ class MainActivity : Activity() {
         root.addView(button("COMPARE CURRENT VIEW WITH LAST ROUTE") {
             output.text = RobotService.current?.visualRouteSummary()?.toString(2) ?: "Service starting"
         })
-        root.addView(text("Return-to-Home is visual landmark guidance only in v1.01.6. Without track encoders or validated visual-inertial localization, route replay cannot estimate reliable distance or pose. This button never authorizes autonomous movement; the operator must supervise and drive manually.", 12, false))
+        root.addView(text("Return-to-Home is visual landmark guidance only in v1.02. Without track encoders or validated visual-inertial localization, route replay cannot estimate reliable distance or pose. This button never authorizes autonomous movement; the operator must supervise and drive manually.", 12, false))
 
-        root.addView(section("05  •  ON-DEVICE AI"))
+        addSection("AI", "05  •  ON-DEVICE AI")
         modelButton = button("CHECK MODEL INSTALLATION") { output.text = RobotService.current?.models?.summary() ?: "Service starting" }
         root.addView(modelButton)
         root.addView(button("INSTALL / REPLACE YOLO26n MODEL FILE") { chooseModel("yolo26n.tflite") })
@@ -189,7 +221,7 @@ class MainActivity : Activity() {
         })
         root.addView(text("FunctionGemma has an explicit allowlist for status, warning drafts, route guidance and pause requests. It cannot arm, reset E-stop, or command motors. The model file is a separately downloaded community LiteRT-LM export; verify its source and checksum before installing.", 12, false))
 
-        root.addView(section("06  •  SPEECH"))
+        addSection("AI", "06  •  SPEECH")
         root.addView(button("PUSH TO TALK — WHISPER TINY") {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 72)
@@ -204,7 +236,7 @@ class MainActivity : Activity() {
         })
         root.addView(text("Whisper requires the optional whisper.cpp native build and its tiny model. Phonon is used through a separately installed compatible Android TTS engine; the app falls back to the phone's selected TTS provider.", 12, false))
 
-        root.addView(section("07  •  WARNINGS"))
+        addSection("SYSTEM", "07  •  WARNINGS")
         warningInput = EditText(this).apply { hint = "Warning message (human-approved)"; minLines = 2; setTextSize(14f) }
         root.addView(warningInput, matchWrap())
         root.addView(button("AI DRAFT WARNING TEXT") {
@@ -226,7 +258,7 @@ class MainActivity : Activity() {
         })
         root.addView(button("STOP WARNING / FLASHLIGHT") { RobotService.current?.warnings?.stop(); setScreenWarning(false) })
 
-        root.addView(section("08  •  DIAGNOSTICS & PAIRING"))
+        addSection("SYSTEM", "08  •  DIAGNOSTICS & PAIRING")
         root.addView(button("CPU / GPU / RAM / BATTERY / THERMAL DIAGNOSTICS") {
             val svc = RobotService.current
             output.text = GpuDiagnostics.describe(this) + "\n\n" + (svc?.diagnosticStatus()?.toString(2) ?: "Service starting")
@@ -236,7 +268,7 @@ class MainActivity : Activity() {
         root.addView(button("SHARE DIAGNOSTIC REPORT") {
             val svc = RobotService.current
             val report = buildString {
-                appendLine("TankRobot v1.01.6 diagnostics")
+                appendLine("TankRobot v1.02 diagnostics")
                 appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                 appendLine("Brain address: ${svc?.server?.address() ?: "unavailable"}")
                 appendLine("Controller: ${svc?.getClientState() ?: "service starting"}")
