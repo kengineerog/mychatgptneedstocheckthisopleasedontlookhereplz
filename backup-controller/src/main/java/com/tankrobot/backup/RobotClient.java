@@ -146,6 +146,23 @@ public final class RobotClient {
         } catch (Exception ignored) { }
     }
 
+    /** Changes the Redmi's phone-side JPEG stream profile from the operator console. */
+    public synchronized void sendCameraProfile(String profile) {
+        if (!paired) return;
+        String safe = profile == null ? "" : profile.trim().toLowerCase(java.util.Locale.US);
+        if (!"economy".equals(safe) && !"balanced".equals(safe) && !"sharp".equals(safe)) return;
+        try {
+            JSONObject args = new JSONObject();
+            args.put("profile", safe);
+            JSONObject request = new JSONObject();
+            request.put("type", "brain_action");
+            request.put("action", "camera_profile_set");
+            request.put("args", args);
+            request.put("requestId", "camera-profile-" + safe + "-" + System.currentTimeMillis());
+            writeLine(request);
+        } catch (Exception ignored) { }
+    }
+
     public synchronized void sendBrainTrim(float physicalRightGain, float physicalLeftGain) {
         if (!paired) return;
         try {
