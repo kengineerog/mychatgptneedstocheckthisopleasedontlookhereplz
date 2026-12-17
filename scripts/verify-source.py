@@ -99,6 +99,7 @@ brain_gradle = read("brain-app/build.gradle.kts")
 yolo_engine = read("brain-app/src/main/java/com/tankrobot/brain/Yolo26LiteRtEngine.kt")
 function_gemma = read("brain-app/src/main/java/com/tankrobot/brain/FunctionGemmaAssistant.kt")
 model_readiness = read("brain-app/src/main/java/com/tankrobot/brain/ModelReadiness.kt")
+yolo_export = read("scripts/export_yolo26n.py")
 if 'abiFilters += "arm64-v8a"' not in brain_gradle:
     errors.append("Brain APK is not restricted to the Redmi's arm64-v8a ABI")
 if "litert-gpu" in brain_gradle:
@@ -109,6 +110,10 @@ if "Backend.CPU()" not in function_gemma or "Backend.GPU()" in function_gemma:
     errors.append("FunctionGemma must use the CPU backend to keep Adreno available for camera/video")
 if "Adreno 612 reserved for camera/video" not in model_readiness:
     errors.append("Brain model diagnostics do not report the CPU-only accelerator policy")
+if "attempt LiteRT GPU" in yolo_export or "try LiteRT GPU" in yolo_export:
+    errors.append("YOLO export instructions still claim GPU inference is enabled")
+if "Adreno 612 available for camera/video" not in yolo_export:
+    errors.append("YOLO export instructions do not report the CPU-only accelerator policy")
 if not (ROOT / "scripts/verify-apk-packaging.py").is_file():
     errors.append("APK role/ABI packaging verifier is missing")
 if "verify-apk-packaging.py" not in workflow:
