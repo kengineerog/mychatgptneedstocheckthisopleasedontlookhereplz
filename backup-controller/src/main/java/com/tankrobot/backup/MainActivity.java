@@ -200,6 +200,12 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         }), weighted(1f, dp(44)));
         cameraActions.addView(button("EXPAND VIEW", BLUE, v -> openCameraViewer()), weighted(1f, dp(44)));
         cameraCard.addView(cameraActions);
+        cameraCard.addView(text("PHONE-SIDE STREAM PROFILE", 9, true, MUTED));
+        LinearLayout cameraProfiles = horizontal();
+        cameraProfiles.addView(button("ECO\n320×240", 0xFF344B60, v -> requestCameraProfile("economy")), weighted(1f, dp(48)));
+        cameraProfiles.addView(button("BALANCED\n640×480", BLUE, v -> requestCameraProfile("balanced")), weighted(1f, dp(48)));
+        cameraProfiles.addView(button("SHARP\n640×480", 0xFF77511F, v -> requestCameraProfile("sharp")), weighted(1f, dp(48)));
+        cameraCard.addView(cameraProfiles);
         primary.addView(cameraCard, matchWrap());
 
         // Connection is compact, but still available from the cockpit.
@@ -643,6 +649,15 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     private LinearLayout.LayoutParams matchWrap() {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
+    private void requestCameraProfile(String profile) {
+        if (client == null || !client.isPaired()) {
+            toast("Pair with Tank Brain before changing camera quality.");
+            return;
+        }
+        client.sendCameraProfile(profile);
+        toast("Requested camera profile: " + profile.toUpperCase(java.util.Locale.US));
+    }
+
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
@@ -694,6 +709,8 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                             .append("  ").append(cameraStream.optInt("lastFrameBytes") / 1024).append(" KB/frame")
                             .append("  •  ").append(cameraStream.optInt("estimatedKbps")).append(" kbps")
                             .append("  •  frames ").append(cameraStream.optLong("framesPublished"))
+                            .append("  •  ").append(cameraStream.optBoolean("rearLive") ? "STREAM LIVE" : "STREAM STALE")
+                            .append("  •  frame age ").append(cameraStream.optLong("rearAgeMs", -1)).append(" ms")
                             .append("\nCAMERA PROFILE  ").append(cameraStream.optString("profile", "unknown").toUpperCase(java.util.Locale.US));
                 }
                 if (detailedTelemetry && diagnostics != null) {
@@ -707,12 +724,20 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                             .append("\nPOWER SAVE  ").append(diagnostics.optBoolean("powerSaveMode"));
                 }
                 telemetry.setText(telemetryText.toString());
+                long cameraAgeMs = cameraStream != null ? cameraStream.optLong("rearAgeMs", -1L) : -1L;
+                String cameraHealth = cameraStream == null
+                        ? (espConnected ? "WAITING FOR FRAMES" : "BRAIN OFFLINE")
+                        : cameraStream.optBoolean("rearLive") ? "STREAM LIVE"
+                        : cameraAgeMs >= 0L ? String.format(java.util.Locale.US, "STREAM STALE / %.1fs", cameraAgeMs / 1000.0)
+                        : "NO CAMERA FRAMES";
                 cameraCaption.setText(cameraStream == null
-                        ? "CAMERA RELAY  •  " + (espConnected ? "BRAIN LINK ONLINE  •  " + cameraUrl() : "WAITING FOR BRAIN / ESP32")
+                        ? "CAMERA RELAY  •  " + (espConnected ? "BRAIN LINK ONLINE  •  " + cameraUrl() : "WAITING FOR BRAIN / ESP32") +
+                          "  •  " + cameraHealth
                         : "CAMERA  •  " + cameraStream.optString("profile").toUpperCase(java.util.Locale.US) +
                         "  •  " + cameraStream.optInt("width") + "×" + cameraStream.optInt("height") +
                         "  •  JPEG " + cameraStream.optInt("jpegQuality") +
                         "  •  " + cameraStream.optDouble("fps", 0) + " FPS" +
+                        "  •  " + cameraHealth +
                         "  •  " + (espConnected ? "BRAIN LINK ONLINE" : "BRAIN LINK OFFLINE"));
                 JSONObject calibration = value.optJSONObject("driveCalibration");
                 if (calibration != null && brainRightTrim != null && brainLeftTrim != null) {
