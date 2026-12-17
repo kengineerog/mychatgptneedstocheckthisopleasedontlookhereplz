@@ -684,7 +684,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
             } else if ("brain_action_result".equals(type)) {
                 String action = value.optString("action", "Brain action");
                 JSONObject result = value.optJSONObject("result");
-                String pretty = result != null ? result.toString(2) : value.toString();
+                String pretty = result != null ? result.toString() : value.toString();
                 if (brainConsoleOutput != null) brainConsoleOutput.setText(action.toUpperCase(java.util.Locale.US) + "\n" + pretty);
                 toast(action.replace('_', ' ') + (result != null && result.optBoolean("ok", false) ? " completed" : " returned"));
             } else if ("busy".equals(type)) {
