@@ -7,7 +7,7 @@ A tracked RC robot system with a tablet-first operator console, a Redmi onboard 
 - **Micromax CanvasTab P290 (Android 5.0.1 / API 21):** primary operator console. This is where the operator drives, views the camera, manages AI, controls routes, calibrates the robot, approves warnings and views diagnostics.
 - **Moto G (2nd generation / Android 6 / API 23):** backup operator console. It shares the same control and remote-feature UI as the Micromax.
 - **Redmi Note 7 Pro (Android 10 / API 29):** Tank Brain compute node. It hosts the local network services and executes camera capture/relay, YOLO inference, FunctionGemma, Whisper, TTS, IMU sampling, drivetrain calibration, warning-light pulse and route storage. Its UI includes node status, rear camera capture, and local model import.
-- **ESP32-S3:** existing motor-control firmware, watchdog, E-stop latch and PWM ceiling. v1.03 does not change firmware or pin mapping.
+- **ESP32-S3:** motor-control firmware, watchdog and E-stop latch remain authoritative. v1.03 raises the firmware PWM ceiling from 120/255 to 150/255; pin mapping and E-stop behavior are unchanged.
 
 The tablet sends high-level Brain actions over the existing newline-delimited TCP connection. Model execution, sensor reads and route-file operations remain on the Redmi. Motor safety remains on the ESP32; AI actions cannot arm tracks, clear E-stop or issue motor PWM.
 
@@ -15,7 +15,7 @@ The tablet sends high-level Brain actions over the existing newline-delimited TC
 
 - Camera-first workspace with a large rear-camera MJPEG feed, full-screen viewer, and a compact IMU chassis-heading compass immediately below the feed.
 - Persistent E-stop, disarm and reset-latch rail.
-- Dual-track joystick and independent sliders, ECO / CRUISE / HIGH output profiles, individual/both-track arming and manual/assisted mode selection.
+- Dual-track joystick and independent sliders, ECO 40% / CRUISE 70% / HIGH 100% output profiles, individual/both-track arming and manual/assisted mode selection.
 - Live Brain/ESP32/IMU/model status, camera FPS/size/JPEG telemetry, and compact/detailed battery/RAM/thermal telemetry views.
 - Remote model inventory, YOLO start/stop with detection boxes over the live camera feed, FunctionGemma load/chat, Brain microphone push-to-talk, and Brain TTS test.
 - Remote route start/stop/list/visual comparison.
