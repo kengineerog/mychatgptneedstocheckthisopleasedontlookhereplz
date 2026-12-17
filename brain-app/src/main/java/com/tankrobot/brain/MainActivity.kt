@@ -3,6 +3,8 @@ package com.tankrobot.brain
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -92,12 +94,111 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFF111C29.toInt())
         }
         root.addView(modelDetails, matchWrap())
+        root.addView(button("IMPORT / INSTALL MODEL FILES", 0xFF1769AA.toInt()) { openModelPicker() })
+        root.addView(text(
+            "Choose one or more model files from Downloads or local storage. Accepted exact filenames: yolo26n.tflite, functiongemma-270m.litertlm, ggml-tiny.en.bin. Files are copied into Tank Brain's app model folder. You can also install from a PC with scripts/push-models.ps1.",
+            12, false, 0xFF9CB0C2.toInt()
+        ))
         root.addView(button("REFRESH NODE STATUS", 0xFF344B60.toInt()) { updateNodeStatus() })
         root.addView(text(
             "Model files are stored on this phone. The tablet can request model checks and start/stop supported runtimes remotely; download/export model files on the build PC and install them into the Brain model directory.",
             12, false, 0xFF9CB0C2.toInt()
         ))
         setContentView(page)
+    }
+
+
+    private fun openModelPicker() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+        }
+        try {
+            startActivityForResult(picker, REQUEST_MODEL_IMPORT)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not open file picker: " + (e.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_MODEL_IMPORT || resultCode != RESULT_OK || data == null) return
+        val selected = mutableListOf<Uri>()
+        data.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) selected += clip.getItemAt(i).uri
+        }
+        data.data?.let { if (!selected.contains(it)) selected += it }
+        if (selected.isEmpty()) {
+            Toast.makeText(this, "No model files selected.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val service = RobotService.current
+        if (service == null) {
+            Toast.makeText(this, "Tank Brain service is not ready. Try again.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val messages = mutableListOf<String>()
+        var imported = 0
+        for (uri in selected) {
+            val displayName = queryDisplayName(uri)
+            val targetName = when (displayName.lowercase(java.util.Locale.US)) {
+                "yolo26n.tflite" -> "yolo26n.tflite"
+                "functiongemma-270m.litertlm" -> "functiongemma-270m.litertlm"
+                "ggml-tiny.en.bin" -> "ggml-tiny.en.bin"
+                else -> null
+            }
+            if (targetName == null) {
+                messages += "Skipped $displayName (unsupported filename)"
+                continue
+            }
+            val minimumBytes = if (targetName == "yolo26n.tflite") 1_000_000L else 10_000_000L
+            val destination = File(service.models.modelDirectory, targetName)
+            val temporary = File(service.models.modelDirectory, "$targetName.importing")
+            try {
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not read selected file")
+                input.use { source ->
+                    temporary.outputStream().buffered().use { output -> source.copyTo(output) }
+                }
+                if (temporary.length() <= minimumBytes) {
+                    throw IllegalStateException("File is too small (" + temporary.length() + " bytes); file may be incomplete")
+                }
+                if (destination.exists() && !destination.delete()) {
+                    throw IllegalStateException("Could not replace existing model file")
+                }
+                if (!temporary.renameTo(destination)) {
+                    temporary.copyTo(destination, overwrite = true)
+                    temporary.delete()
+                }
+                imported++
+                messages += "Installed $targetName (" + destination.length() + " bytes)"
+            } catch (e: Exception) {
+                temporary.delete()
+                messages += "Failed $targetName: " + (e.message ?: e.javaClass.simpleName)
+            }
+        }
+        updateNodeStatus()
+        val summary = messages.joinToString("\n").take(2500)
+        Toast.makeText(this, "Installed $imported of " + selected.size + " selected model file(s).", Toast.LENGTH_LONG).show()
+        modelDetails.text = service.models.summary() + "\n\nIMPORT RESULTS\n" + summary
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        var name: String? = null
+        if (uri.scheme == "content") {
+            try {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (index >= 0) name = cursor.getString(index)
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+        return name ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "unknown-model-file")
     }
 
     private fun requestRuntimePermissions() {
@@ -178,5 +279,8 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    companion object { private const val REQUEST_PERMISSIONS = 71 }
+    companion object {
+        private const val REQUEST_PERMISSIONS = 71
+        private const val REQUEST_MODEL_IMPORT = 72
+    }
 }
