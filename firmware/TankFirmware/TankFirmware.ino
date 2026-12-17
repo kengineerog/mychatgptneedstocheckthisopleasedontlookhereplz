@@ -39,7 +39,7 @@ static const bool INVERT_LEFT_C  = false;
 static const bool INVERT_LEFT_D  = false;
 
 // Conservative software cap. Range is 0..255; the phone UI cannot override this.
-static const int MAX_PWM = 120;
+static const int MAX_PWM = 150;
 static const uint32_t HEARTBEAT_TIMEOUT_MS = 1200;
 static const uint32_t DRIVE_COMMAND_TIMEOUT_MS = 800;
 static const uint32_t STATUS_INTERVAL_MS = 500;

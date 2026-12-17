@@ -25,4 +25,4 @@ if not source.exists() or source.suffix.lower() != ".tflite":
 target = MODELS / "yolo26n.tflite"
 shutil.copy2(source, target)
 print(f"Saved: {target} ({target.stat().st_size / (1024 * 1024):.1f} MiB)")
-print("The Brain will attempt LiteRT GPU and fall back to CPU when supported.")
+print("The Brain runs YOLO26n on CPU to keep the Adreno 612 available for camera/video.")

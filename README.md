@@ -1,4 +1,4 @@
-# TankRobot v1.02
+# TankRobot v1.03
 
 A tracked RC robot system with a tablet-first operator console, a Redmi onboard compute node, two legacy-compatible Android controller apps and an ESP32-S3 motor controller.
 
@@ -6,18 +6,20 @@ A tracked RC robot system with a tablet-first operator console, a Redmi onboard 
 
 - **Micromax CanvasTab P290 (Android 5.0.1 / API 21):** primary operator console. This is where the operator drives, views the camera, manages AI, controls routes, calibrates the robot, approves warnings and views diagnostics.
 - **Moto G (2nd generation / Android 6 / API 23):** backup operator console. It shares the same control and remote-feature UI as the Micromax.
-- **Redmi Note 7 Pro (Android 10 / API 29):** Tank Brain compute node. It hosts the local network services and executes camera capture/relay, YOLO inference, FunctionGemma, Whisper, TTS, IMU sampling, drivetrain calibration, warning-light pulse and route storage. Its UI is intentionally limited to node status and starting the rear camera capture.
-- **ESP32-S3:** existing motor-control firmware, watchdog, E-stop latch and PWM ceiling. v1.02 does not change firmware or pin mapping.
+- **Redmi Note 7 Pro (Android 10 / API 29):** Tank Brain compute node. It hosts the local network services and executes camera capture/relay, YOLO inference, FunctionGemma, Whisper, TTS, IMU sampling, drivetrain calibration, warning-light pulse and route storage. Its UI includes node status, rear camera capture, and local model import.
+- **ESP32-S3:** motor-control firmware, watchdog and E-stop latch remain authoritative. v1.03 maps normalized controller output to a 0–150 PWM range (raised from 0–120); the Brain scales after trim and the ESP32 enforces the final 150/255 hard ceiling. Pin mapping and E-stop behavior are unchanged.
+
+**Firmware update required for the faster output:** upload `firmware/TankFirmware/TankFirmware.ino` to the ESP32-S3. Installing the Android APKs alone does not change the firmware's PWM ceiling; until the new sketch is flashed, the old 120/255 cap remains active.
 
 The tablet sends high-level Brain actions over the existing newline-delimited TCP connection. Model execution, sensor reads and route-file operations remain on the Redmi. Motor safety remains on the ESP32; AI actions cannot arm tracks, clear E-stop or issue motor PWM.
 
-## v1.02 tablet operator console
+## v1.03 tablet operator console
 
-- Camera-first workspace with a large rear-camera MJPEG feed and full-screen viewer.
+- Camera-first workspace with a large rear-camera MJPEG feed, full-screen viewer, and a compact IMU chassis-heading compass immediately below the feed.
 - Persistent E-stop, disarm and reset-latch rail.
-- Dual-track joystick and independent sliders, ECO / CRUISE / HIGH output profiles, individual/both-track arming and manual/assisted mode selection.
-- Live Brain/ESP32/IMU/model status and telemetry.
-- Remote model inventory, YOLO start/stop, FunctionGemma load/chat, Brain microphone push-to-talk, and Brain TTS test.
+- Dual-track joystick and independent sliders, ECO 40% / CRUISE 70% / HIGH 100% output profiles, individual/both-track arming and manual/assisted mode selection.
+- Live Brain/ESP32/IMU/model status, camera FPS/size/JPEG telemetry, and compact/detailed battery/RAM/thermal telemetry views.
+- Remote model inventory, YOLO start/stop with detection boxes over the live camera feed, FunctionGemma load/chat, Brain microphone push-to-talk, and Brain TTS test.
 - Remote route start/stop/list/visual comparison.
 - Remote IMU status and phone-mount calibration.
 - Remote physical-left/right drivetrain trim (80–120% manual multipliers; not encoder-based speed calibration).
@@ -47,7 +49,8 @@ The project uses AGP built-in Kotlin support and pins the Kotlin Gradle plugin t
 Open PowerShell in the repository root:
 
 ```powershell
-.\build-apks.ps1 -Clean -RunTests
+.\setup-whisper.ps1
+.\build-apks.ps1 -Clean -RunTests -WithWhisper
 .\install-apks.ps1
 ```
 
@@ -58,6 +61,15 @@ APKs are generated at:
 - `backup-controller\build\outputs\apk\debug\backup-controller-debug.apk`
 
 Install Brain on the Redmi, the primary controller on the Micromax and the backup controller on the Moto.
+
+## APK sizes and device targeting
+
+The v1.03 artifact contains three separate APKs:
+- `brain-app-debug.apk` is the Redmi Brain. It includes the Android service, LiteRT/LiteRT-LM runtimes and native Whisper backend; it is built for `arm64-v8a` because the Redmi Note 7 Pro is the dedicated Brain target.
+- `controller-app-debug.apk` and `backup-controller-debug.apk` are lightweight tablet remote-control clients. They do not bundle AI runtimes or model weights, so a size around 1 MB is expected.
+- Model weights (`yolo26n.tflite`, `functiongemma-270m.litertlm` and `ggml-tiny.en.bin`) are installed separately on the Redmi. They are deliberately not packed into the APK.
+
+YOLO26n and FunctionGemma run on the Brain CPU. The Adreno 612 is left available for camera preview and video processing.
 
 ## Download and install the AI models
 
@@ -76,13 +88,13 @@ adb devices
 
 Enable USB debugging on the Redmi and authorize the PC first. In `adb devices`, the Redmi must show `device`, not `unauthorized`. Full model details, caveats and optional Whisper native build are in [models/README.md](models/README.md).
 
-On the tablet, pair with the Brain and use **BRAIN OPERATIONS → CHECK MODELS**. Use **LOAD YOLO26n** or **LOAD FUNCTIONGEMMA ON BRAIN** only after the corresponding model file is present. Whisper also requires the optional native build; TTS uses the Android engine selected on the Redmi.
+On the Redmi, open Tank Brain and tap **IMPORT / INSTALL MODEL FILES** to select the exact model files from local storage. Alternatively, use the Windows download/export/ADB workflow above. The Micromax/Moto also has **BRAIN OPERATIONS → MODEL INSTALL / SETUP GUIDE**. Use **LOAD YOLO26n** or **LOAD FUNCTIONGEMMA ON BRAIN** only after the corresponding model file is present. Whisper requires the native build: run `setup-whisper.ps1`, install NDK 27.2.12479018 and CMake 3.22.1, then build with `-WithWhisper`; TTS uses the Android engine selected on the Redmi.
 
 ## Camera setup
 
-The Redmi's compute-node screen has **START REAR CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens only the rear-facing camera. It tries Camera2 first and falls back to Camera1 if the Redmi camera HAL rejects the Camera2 preview request. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
+The Redmi's compute-node screen has **START CAMERA STREAM**. Grant the camera permission and open that screen once the phone is mounted. The app opens the rear-facing camera using the existing Camera2-first path with Camera1 compatibility fallback. The camera acquisition path is unchanged in v1.03; the MJPEG presentation output now adds YOLO annotations when inference is active. Keep the rear-camera capture screen in the foreground while the feed is needed; Android camera availability is controlled by the phone OS and vendor HAL.
 
-The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. Front+rear concurrent capture is deliberately disabled in this release because Android 10 has no public concurrent-camera-pair query and the Redmi HAL rejected the second/repeating stream in testing.
+The Micromax/Moto displays the rear feed from the Brain's local MJPEG server on port 8766. The camera card now has remote Economy (320×240/JPEG 48), Balanced (640×480/JPEG 72) and Sharp (640×480/JPEG 88) controls; the Redmi's own screen offers the same presets. Profile changes are sent to the Brain and applied before the next frame is compressed. The tablet independently reports LIVE, STALE and NO CAMERA FRAMES using the rear frame's age, rather than treating an online Wi-Fi link as proof that video is advancing. Compression is applied on the phone before transmission; camera capture/preview acquisition remains unchanged. A mini compass directly beneath it shows chassis-relative yaw from the Redmi IMU; 0° is the saved forward mounting reference, not an absolute magnetic-north bearing. Use CALIBRATE MOUNT after the phone is fixed in its final position. The existing rear-camera capture path is preserved. When YOLO26 is running, detected-object boxes, labels and confidence are drawn on a cached presentation copy sent through MJPEG; raw camera frames remain unchanged. When an approved warning is shown on the Brain, a full-screen slow amber pulse takes over, pausing the camera Activity so it releases the camera before the flashlight pulse begins. The display and torch warning end automatically within 10 seconds; the camera resumes afterward.
 
 ## Network protocol
 
@@ -101,7 +113,7 @@ The Brain and controller must be on the same `ESP32-Tank` network. The Brain mus
 - No wheel encoders are installed. Return-to-Home remains supervised visual guidance; no reliable metric odometry or autonomous route replay is claimed.
 - Camera2/Camera1 camera behavior and stream reliability must be verified on the actual Redmi.
 - YOLO26n, FunctionGemma and Whisper require compatible model files/runtime support and must be verified on-device. An APK build does not prove model compatibility or inference performance.
-- Whisper Tiny is English-only in the configured model. It requires the optional whisper.cpp native build.
+- Whisper Tiny is English-only in the configured model. It requires the whisper.cpp native build.
 - Phonon TTS is not bundled; Tank Brain uses the Redmi's selected Android TTS provider.
 - The offline simulator does not test actual Wi-Fi, camera hardware, motor drivers or physical safety.
 

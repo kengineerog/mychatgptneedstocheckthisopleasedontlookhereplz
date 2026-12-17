@@ -37,6 +37,7 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
                 return false
             }
             if (!active.compareAndSet(false, true)) return true
+            CameraFrameStore.clearDetections()
             val runGeneration = generation.incrementAndGet()
             worker.execute { loadAndStart(runGeneration) }
         }
@@ -60,7 +61,7 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
                 latest = JSONObject().put("running", true).put("message", "YOLO26n active").put("backend", backend)
                 onResult(latest)
                 inferenceTask = worker.scheduleWithFixedDelay({
-                    if (!closed && active.get() && generation.get() == runGeneration) inferLatest()
+                    if (!closed && active.get() && generation.get() == runGeneration) inferLatest(runGeneration)
                 }, 0, 125, TimeUnit.MILLISECONDS)
             }
         } catch (e: Exception) {
@@ -68,6 +69,7 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
             synchronized(lifecycleLock) {
                 if (!closed && generation.get() == runGeneration) {
                     active.set(false)
+                    CameraFrameStore.clearDetections()
                     inferenceTask?.cancel(false)
                     inferenceTask = null
                     engine = null
@@ -78,8 +80,8 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
         }
     }
 
-    private fun inferLatest() {
-        if (!active.get() || closed) return
+    private fun inferLatest(runGeneration: Long) {
+        if (!active.get() || closed || generation.get() != runGeneration) return
         val runtime = engine ?: return
         val candidates = listOfNotNull(
             CameraFrameStore.snapshot("rear")?.let { Triple("rear", it.timestampMs, it.jpeg) },
@@ -90,7 +92,11 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
         } ?: return
         try {
             val result = runtime.inferJpeg(next.third)
+            // Stop/restart may happen while native inference is running. Discard any
+            // result from the old generation so it cannot repaint stale boxes.
+            if (closed || !active.get() || generation.get() != runGeneration) return
             if (next.first == "front") lastFront = next.second else lastRear = next.second
+            CameraFrameStore.setDetections(next.first, result.detections)
             latest = runtime.toJson(result, next.first).put("running", true).put("timestampMs", System.currentTimeMillis())
             onResult(latest)
         } catch (e: Exception) {
@@ -105,6 +111,7 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
         synchronized(lifecycleLock) {
             if (closed) return
             active.set(false)
+            CameraFrameStore.clearDetections()
             generation.incrementAndGet()
             inferenceTask?.cancel(false)
             inferenceTask = null

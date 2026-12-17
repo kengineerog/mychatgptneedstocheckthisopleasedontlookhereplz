@@ -52,6 +52,7 @@ class RobotService : Service() {
     override fun onCreate() {
         super.onCreate()
         current = this
+        CameraFrameStore.initialize(this)
         routes = RouteRecorder(this)
         imu = ImuMonitor(this).also { it.start() }
         models = ModelReadiness(this)
@@ -93,6 +94,7 @@ class RobotService : Service() {
                 val extras = JSONObject().put("vision", visionState).put("diagnostics", lastSystemDiagnostics)
                     .put("models", models.report()).put("routeRecording", routes.isRecording())
                     .put("driveCalibration", driveCalibration.snapshot())
+                    .put("cameraStream", CameraFrameStore.status())
                     .put("cameras", JSONObject().put("frontAvailable", front != null).put("rearAvailable", rear != null))
                 server.broadcastStatus(snapshot, extras)
             } catch (_: Exception) { }
@@ -117,6 +119,7 @@ class RobotService : Service() {
     fun emergencyStop() { bridge.send(JSONObject().put("type", "estop")); releaseWakeLock() }
     fun resetEmergencyStop() { bridge.send(JSONObject().put("type", "reset_estop")); releaseWakeLock() }
     fun calibrateMount(): Boolean = imu.calibrateMount()
+    fun setCameraStreamProfile(profile: String): JSONObject = CameraFrameStore.setProfile(this, profile)
     fun startRoute(): String { lastFrontKeyframe = 0L; lastRearKeyframe = 0L; return routes.start().absolutePath }
     fun stopRoute(): String = routes.stop()?.absolutePath ?: "No active route"
     fun getClientState(): String = clientState
@@ -169,6 +172,17 @@ class RobotService : Service() {
     private fun handleControllerAction(action: String, args: JSONObject, reply: (JSONObject) -> Unit) {
         try {
             when (action) {
+                "camera_profile_set" -> {
+                    val profile = args.optString("profile").trim().lowercase(java.util.Locale.US)
+                    if (profile !in setOf("economy", "balanced", "sharp")) {
+                        reply(JSONObject().put("ok", false)
+                            .put("reason", "Unsupported camera profile. Use economy, balanced or sharp."))
+                    } else {
+                        val settings = setCameraStreamProfile(profile)
+                        reply(JSONObject().put("ok", true).put("cameraStream", settings)
+                            .put("message", "Camera stream profile set to ${profile.uppercase(java.util.Locale.US)}"))
+                    }
+                }
                 "model_status" -> reply(JSONObject().put("ok", true)
                     .put("summary", models.summary()).put("inventory", models.report()))
                 "vision_start" -> {
@@ -270,7 +284,7 @@ class RobotService : Service() {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         val pending = PendingIntent.getActivity(this, 0, open, flags)
         return if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Tank Brain v1.02 is running").setContentText("Local robot services active; ESP32 remains motor safety authority")
+            .setContentTitle("Tank Brain v1.03 is running").setContentText("Local robot services active; ESP32 remains motor safety authority")
             .setSmallIcon(android.R.drawable.ic_menu_info_details).setContentIntent(pending).setOngoing(true).build()
         else {
             @Suppress("DEPRECATION")

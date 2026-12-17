@@ -47,6 +47,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     private RobotClient client;
     private EditText ipInput, codeInput;
     private TextView status, telemetry, leftLabel, rightLabel, speedLabel, aiSummary, cameraCaption;
+    private MiniCompassView headingCompass;
     private VerticalSeekBar leftSlider, rightSlider;
     private JoystickPad joystick;
     private WebView liveCameras;
@@ -68,10 +69,10 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     }
     private int uiLeft, uiRight;
     private boolean driveTouchActive, joystickMode, headingHold;
-    private int speedPercent = 65;
+    private int speedPercent = 70;
     private double latestYaw, headingTarget;
     private long lastStatusAtMs;
-    private boolean imuAvailable, imuBiasReady;
+    private boolean imuAvailable, imuBiasReady, detailedTelemetry = true;
     private String brainIp = "10.10.10.10";
     private final Handler driveHandler = new Handler(Looper.getMainLooper());
     private final Runnable driveHeartbeat = new Runnable() {
@@ -191,12 +192,20 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         cameraCard.addView(liveCameras, new LinearLayout.LayoutParams(-1, dp(wide ? 330 : 230)));
         cameraCaption = text("CAMERA RELAY  •  WAITING FOR BRAIN", 10, true, MUTED);
         cameraCard.addView(cameraCaption);
+        headingCompass = new MiniCompassView(this);
+        cameraCard.addView(headingCompass, new LinearLayout.LayoutParams(-1, dp(66)));
         LinearLayout cameraActions = horizontal();
         cameraActions.addView(button("↻  REFRESH", 0xFF344B60, v -> {
             if (liveCameras != null) liveCameras.reload();
         }), weighted(1f, dp(44)));
         cameraActions.addView(button("EXPAND VIEW", BLUE, v -> openCameraViewer()), weighted(1f, dp(44)));
         cameraCard.addView(cameraActions);
+        cameraCard.addView(text("PHONE-SIDE STREAM PROFILE", 9, true, MUTED));
+        LinearLayout cameraProfiles = horizontal();
+        cameraProfiles.addView(button("ECO\n320×240", 0xFF344B60, v -> requestCameraProfile("economy")), weighted(1f, dp(48)));
+        cameraProfiles.addView(button("BALANCED\n640×480", BLUE, v -> requestCameraProfile("balanced")), weighted(1f, dp(48)));
+        cameraProfiles.addView(button("SHARP\n640×480", 0xFF77511F, v -> requestCameraProfile("sharp")), weighted(1f, dp(48)));
+        cameraCard.addView(cameraProfiles);
         primary.addView(cameraCard, matchWrap());
 
         // Connection is compact, but still available from the cockpit.
@@ -224,12 +233,12 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         // Drive station.
         LinearLayout driveCard = card();
         driveCard.addView(sectionHeader("DRIVE STATION", "DUAL TRACK CONTROL"));
-        speedLabel = text("CRUISE  /  65% OUTPUT CAP", 12, true, CYAN);
+        speedLabel = text("CRUISE  /  70% OUTPUT CAP", 12, true, CYAN);
         driveCard.addView(speedLabel);
         LinearLayout profiles = horizontal();
         profiles.addView(button("ECO\n40%", 0xFF344B60, v -> setSpeed(40)), weighted(1f, dp(54)));
-        profiles.addView(button("CRUISE\n65%", BLUE, v -> setSpeed(65)), weighted(1f, dp(54)));
-        profiles.addView(button("HIGH\n80%", 0xFF77511F, v -> setSpeed(80)), weighted(1f, dp(54)));
+        profiles.addView(button("CRUISE\n70%", BLUE, v -> setSpeed(70)), weighted(1f, dp(54)));
+        profiles.addView(button("HIGH\n100%", 0xFF77511F, v -> setSpeed(100)), weighted(1f, dp(54)));
         driveCard.addView(profiles);
         LinearLayout driveModes = horizontal();
         driveModes.addView(button("JOYSTICK", CYAN, v -> showJoystick(true)), weighted(1f, dp(44)));
@@ -315,6 +324,10 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         telemetry.setPadding(dp(10), dp(10), dp(10), dp(10));
         telemetry.setBackground(roundRect(0xFF0D1722, LINE, 8));
         telemetryCard.addView(telemetry);
+        telemetryCard.addView(button("TOGGLE TELEMETRY DETAIL", 0xFF344B60, v -> {
+            detailedTelemetry = !detailedTelemetry;
+            client.send("ping");
+        }));
         telemetryCard.addView(button("REQUEST STATUS UPDATE", 0xFF344B60, v -> client.send("ping")));
         telemetryCard.addView(button("OPEN OFFLINE DRIVE SIMULATOR", 0xFF245B75, v ->
                 startActivity(new Intent(this, DriveSimulatorActivity.class))));
@@ -325,6 +338,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         LinearLayout brainOps = card();
         brainOps.addView(sectionHeader("BRAIN OPERATIONS", "REMOTE COMPUTE"));
         brainOps.addView(text("The tablet is the operator console. AI inference, model loading, microphone capture, speech, IMU sampling and route storage execute on the Redmi Brain.", 10, false, MUTED));
+        brainOps.addView(button("MODEL INSTALL / SETUP GUIDE", BLUE, v -> showModelInstallGuide()));
         LinearLayout modelActions = horizontal();
         modelActions.addView(button("CHECK MODELS", 0xFF344B60, v -> requestBrain("model_status", null)), weighted(1f, dp(46)));
         modelActions.addView(button("LOAD YOLO26n", BLUE, v -> requestBrain("vision_start", null)), weighted(1f, dp(46)));
@@ -413,6 +427,15 @@ public class MainActivity extends Activity implements RobotClient.Listener {
 
         setContentView(page);
         setSpeed(speedPercent);
+    }
+
+
+    private void showModelInstallGuide() {
+        new AlertDialog.Builder(this)
+                .setTitle("Install models on Tank Brain")
+                .setMessage("ON THE REDMI NOTE 7 PRO\nOpen Tank Brain and tap IMPORT / INSTALL MODEL FILES. Select one or more files from Downloads or local storage. Keep these exact filenames:\n• yolo26n.tflite\n• functiongemma-270m.litertlm\n• ggml-tiny.en.bin\n\nFROM YOUR WINDOWS BUILD PC\nRun scripts/setup-models.ps1 and scripts/export-yolo26n.ps1, connect the Redmi with USB debugging, then run scripts/push-models.ps1.\n\nWhisper additionally needs setup-whisper.ps1 and a build made with -WithWhisper. Model files are stored on the Redmi; this tablet only controls their runtimes.")
+                .setPositiveButton("GOT IT", null)
+                .show();
     }
 
     private void requestBrain(String action, String argument) {
@@ -544,7 +567,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     }
     private void setSpeed(int percent) {
         speedPercent = percent;
-        String mode = percent == 40 ? "ECO" : percent == 65 ? "CRUISE" : "HIGH";
+        String mode = percent == 40 ? "ECO" : percent == 70 ? "CRUISE" : "HIGH";
         speedLabel.setText(mode + "  /  " + percent + "% OUTPUT CAP");
     }
     private void toggleHeadingHold() {
@@ -626,6 +649,15 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     private LinearLayout.LayoutParams matchWrap() {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
+    private void requestCameraProfile(String profile) {
+        if (client == null || !client.isPaired()) {
+            toast("Pair with Tank Brain before changing camera quality.");
+            return;
+        }
+        client.sendCameraProfile(profile);
+        toast("Requested camera profile: " + profile.toUpperCase(java.util.Locale.US));
+    }
+
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
@@ -646,6 +678,9 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                 latestYaw = imu != null ? imu.optDouble("yawDeg", latestYaw) : latestYaw;
                 imuAvailable = imu != null && imu.optBoolean("available");
                 imuBiasReady = imu != null && imu.optBoolean("startupBiasCalibrated");
+                if (headingCompass != null) {
+                    headingCompass.setHeading(latestYaw, imuAvailable, imu != null && imu.optBoolean("calibrated"));
+                }
                 boolean espConnected = esp != null && esp.optBoolean("connected");
                 boolean estopActive = esp != null && esp.optBoolean("estop");
                 boolean rightArmed = esp != null && esp.optBoolean("armedRight");
@@ -653,15 +688,57 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                 status.setText((espConnected ? "●  ESP32 ONLINE" : "●  ESP32 OFFLINE") +
                         (estopActive ? "  /  E-STOP LATCHED" : (rightArmed || leftArmed ? "  /  TRACKS ARMED" : "  /  DISARMED")));
                 status.setTextColor(estopActive ? 0xFFFF7777 : (espConnected ? 0xFF66D6A5 : AMBER));
-                telemetry.setText("BRAIN  " + brainIp +
-                        "\nESP32  " + (espConnected ? "CONNECTED" : "OFFLINE") +
-                        "\nE-STOP  " + (estopActive ? "LATCHED" : "CLEAR") +
-                        "\nPHYSICAL RIGHT / D1  " + (rightArmed ? "ARMED" : "DISARMED") +
-                        "\nPHYSICAL LEFT / D2  " + (leftArmed ? "ARMED" : "DISARMED") +
-                        "\nIMU YAW  " + String.format(java.util.Locale.US, "%.1f°", latestYaw) +
-                        "  •  gyro ready " + imuBiasReady +
-                        "\nIMU MOUNT  " + (imu != null && imu.optBoolean("calibrated") ? "CALIBRATED" : "NOT CALIBRATED") +
-                        "\nCAMERA RELAY  " + cameraUrl());
+                JSONObject cameraStream = value.optJSONObject("cameraStream");
+                JSONObject diagnostics = value.optJSONObject("diagnostics");
+                StringBuilder telemetryText = new StringBuilder()
+                        .append("BRAIN  ").append(brainIp)
+                        .append("\nESP32  ").append(espConnected ? "CONNECTED" : "OFFLINE")
+                        .append("\nE-STOP  ").append(estopActive ? "LATCHED" : "CLEAR")
+                        .append("\nPWM OUTPUT  R ").append(esp != null ? esp.optInt("physicalRight") : 0)
+                        .append(" / L ").append(esp != null ? esp.optInt("physicalLeft") : 0)
+                        .append("  (MAX ").append(esp != null ? esp.optInt("maxPwm", 150) : 150).append(")")
+                        .append("\nPHYSICAL RIGHT / D1  ").append(rightArmed ? "ARMED" : "DISARMED")
+                        .append("\nPHYSICAL LEFT / D2  ").append(leftArmed ? "ARMED" : "DISARMED")
+                        .append("\nIMU YAW  ").append(String.format(java.util.Locale.US, "%.1f°", latestYaw))
+                        .append("  •  gyro ready ").append(imuBiasReady)
+                        .append("\nIMU MOUNT  ").append(imu != null && imu.optBoolean("calibrated") ? "CALIBRATED" : "NOT CALIBRATED");
+                if (cameraStream != null) {
+                    telemetryText.append("\nCAMERA  ").append(cameraStream.optInt("width")).append("×").append(cameraStream.optInt("height"))
+                            .append("  JPEG ").append(cameraStream.optInt("jpegQuality"))
+                            .append("  ").append(cameraStream.optDouble("fps", 0)).append(" FPS")
+                            .append("  ").append(cameraStream.optInt("lastFrameBytes") / 1024).append(" KB/frame")
+                            .append("  •  ").append(cameraStream.optInt("estimatedKbps")).append(" kbps")
+                            .append("  •  frames ").append(cameraStream.optLong("framesPublished"))
+                            .append("  •  ").append(cameraStream.optBoolean("rearLive") ? "STREAM LIVE" : "STREAM STALE")
+                            .append("  •  frame age ").append(cameraStream.optLong("rearAgeMs", -1)).append(" ms")
+                            .append("\nCAMERA PROFILE  ").append(cameraStream.optString("profile", "unknown").toUpperCase(java.util.Locale.US));
+                }
+                if (detailedTelemetry && diagnostics != null) {
+                    telemetryText.append("\n\nBRAIN DIAGNOSTICS")
+                            .append("\nBATTERY  ").append(String.format(java.util.Locale.US, "%.0f%%", diagnostics.optDouble("batteryPercent", -1)))
+                            .append("  •  ").append(String.format(java.util.Locale.US, "%.1f°C", diagnostics.optDouble("batteryTemperatureC", -1)))
+                            .append("\nAVAILABLE RAM  ").append(diagnostics.optLong("systemAvailableRamMb", -1)).append(" MB")
+                            .append("\nAPP HEAP  ").append(diagnostics.optLong("heapUsedMb", -1)).append(" / ").append(diagnostics.optLong("heapMaxMb", -1)).append(" MB")
+                            .append("\nCPU CORES  ").append(diagnostics.optInt("processors", -1))
+                            .append("  •  THERMAL STATUS ").append(diagnostics.optInt("thermalStatus", -1))
+                            .append("\nPOWER SAVE  ").append(diagnostics.optBoolean("powerSaveMode"));
+                }
+                telemetry.setText(telemetryText.toString());
+                long cameraAgeMs = cameraStream != null ? cameraStream.optLong("rearAgeMs", -1L) : -1L;
+                String cameraHealth = cameraStream == null
+                        ? (espConnected ? "WAITING FOR FRAMES" : "BRAIN OFFLINE")
+                        : cameraStream.optBoolean("rearLive") ? "STREAM LIVE"
+                        : cameraAgeMs >= 0L ? String.format(java.util.Locale.US, "STREAM STALE / %.1fs", cameraAgeMs / 1000.0)
+                        : "NO CAMERA FRAMES";
+                cameraCaption.setText(cameraStream == null
+                        ? "CAMERA RELAY  •  " + (espConnected ? "BRAIN LINK ONLINE  •  " + cameraUrl() : "WAITING FOR BRAIN / ESP32") +
+                          "  •  " + cameraHealth
+                        : "CAMERA  •  " + cameraStream.optString("profile").toUpperCase(java.util.Locale.US) +
+                        "  •  " + cameraStream.optInt("width") + "×" + cameraStream.optInt("height") +
+                        "  •  JPEG " + cameraStream.optInt("jpegQuality") +
+                        "  •  " + cameraStream.optDouble("fps", 0) + " FPS" +
+                        "  •  " + cameraHealth +
+                        "  •  " + (espConnected ? "BRAIN LINK ONLINE" : "BRAIN LINK OFFLINE"));
                 JSONObject calibration = value.optJSONObject("driveCalibration");
                 if (calibration != null && brainRightTrim != null && brainLeftTrim != null) {
                     int right = (int)Math.round(calibration.optDouble("physicalRightGain", 1.0) * 100.0) - 80;
@@ -680,7 +757,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                         "\n\nYOLO / VISION\n" + visionMessage +
                         "\n\nFUNCTIONGEMMA\nRemote model hosted and executed on Tank Brain." +
                         "\n\nROUTE GUIDANCE\nSupervised visual guide only. No autonomous motor movement.");
-                cameraCaption.setText("CAMERA RELAY  •  " + (espConnected ? "BRAIN LINK ONLINE" : "WAITING FOR BRAIN / ESP32"));
+
             } else if ("brain_action_result".equals(type)) {
                 String action = value.optString("action", "Brain action");
                 JSONObject result = value.optJSONObject("result");

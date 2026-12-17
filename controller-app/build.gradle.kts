@@ -11,8 +11,8 @@ android {
         minSdk = 21
         // Kept deliberately low for Android 5.0.1 / API 21 compatibility.
         targetSdk = 28
-        versionCode = 107
-        versionName = "1.02"
+        versionCode = 108
+        versionName = "1.03"
     }
 
     compileOptions {

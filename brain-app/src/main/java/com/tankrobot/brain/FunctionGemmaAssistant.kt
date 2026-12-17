@@ -43,28 +43,14 @@ class FunctionGemmaAssistant(context: Context, private val execute: (String, JSO
             try {
                 check(modelFile.exists() && modelFile.length() > 10_000_000L) { "Copy functiongemma-270m.litertlm into ${modelFile.parent}" }
                 closeModels()
-                // Prefer the Adreno-backed GPU path when LiteRT-LM supports this device/model;
-                // safely fall back to CPU/XNNPACK if the vendor driver or converted model rejects it.
-                var localEngine: Engine? = null
-                var backendLabel = "GPU"
-                try {
-                    localEngine = Engine(EngineConfig(
-                        modelPath = modelFile.absolutePath,
-                        backend = Backend.GPU(),
-                        cacheDir = cacheDir.absolutePath
-                    ))
-                    localEngine.initialize()
-                } catch (gpuError: Throwable) {
-                    try { localEngine?.close() } catch (_: Exception) { }
-                    backendLabel = "CPU fallback (GPU unavailable: ${gpuError.message ?: "unsupported"})"
-                    localEngine = Engine(EngineConfig(
-                        modelPath = modelFile.absolutePath,
-                        backend = Backend.CPU(),
-                        cacheDir = cacheDir.absolutePath
-                    ))
-                    localEngine.initialize()
-                }
-                val activeEngine = localEngine ?: throw IllegalStateException("LiteRT-LM engine did not initialize")
+                // Keep Adreno 612 free for camera preview and video processing.
+                // FunctionGemma deliberately uses the CPU backend on this Brain device.
+                val activeEngine = Engine(EngineConfig(
+                    modelPath = modelFile.absolutePath,
+                    backend = Backend.CPU(),
+                    cacheDir = cacheDir.absolutePath
+                ))
+                activeEngine.initialize()
                 val localConversation = activeEngine.createConversation(
                     ConversationConfig(
                         systemInstruction = Contents.of(
@@ -80,7 +66,7 @@ class FunctionGemmaAssistant(context: Context, private val execute: (String, JSO
                 )
                 engine = activeEngine
                 conversation = localConversation
-                state = "FunctionGemma loaded ($backendLabel)"
+                state = "FunctionGemma loaded (CPU)"
                 callback(true, state)
             } catch (e: Exception) {
                 state = "FunctionGemma unavailable: ${e.message}"
