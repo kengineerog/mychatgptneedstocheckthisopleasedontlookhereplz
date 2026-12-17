@@ -293,27 +293,29 @@ class CameraPreviewActivity : Activity() {
             try {
                 val texture = preview.surfaceTexture ?: throw IllegalStateException("Preview surface is unavailable")
                 texture.setDefaultBufferSize(640, 480)
-                camera = Camera.open(index) ?: throw IllegalStateException("Camera1 could not open rear camera index " + index)
-                val parameters = camera.parameters
+                val openedCamera = Camera.open(index)
+                    ?: throw IllegalStateException("Camera1 could not open rear camera index " + index)
+                camera = openedCamera
+                val parameters = openedCamera.parameters
                 val sizes = parameters.supportedPreviewSizes.orEmpty()
                 val selected = sizes.minByOrNull { abs(it.width - 640) + abs(it.height - 480) }
                 if (selected != null) parameters.setPreviewSize(selected.width, selected.height)
                 parameters.previewFormat = ImageFormat.NV21
-                camera.parameters = parameters
-                camera.setPreviewTexture(texture)
+                openedCamera.parameters = parameters
+                openedCamera.setPreviewTexture(texture)
 
                 val accepted = synchronized(lock) {
                     if (!resumed || generation != attempt) false else {
-                        legacyCamera = camera
+                        legacyCamera = openedCamera
                         opening = false
                         true
                     }
                 }
                 if (!accepted) {
-                    camera.release()
+                    openedCamera.release()
                     return@post
                 }
-                camera.startPreview()
+                openedCamera.startPreview()
                 runOnUiThread { info.text = "REAR CAMERA LIVE • Camera1 compatibility fallback • " + reason }
             } catch (e: Exception) {
                 try { camera?.setPreviewCallback(null) } catch (_: Exception) { }
