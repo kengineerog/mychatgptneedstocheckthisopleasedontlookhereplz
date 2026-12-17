@@ -93,6 +93,26 @@ for module in ("brain-app", "controller-app", "backup-controller"):
     if 'versionName = "1.03"' not in gradle:
         errors.append(f"{module}: versionName is not 1.03")
 
+# The Redmi Note 7 Pro is the dedicated 64-bit Brain target. Keep AI inference off the Adreno GPU.
+brain_gradle = read("brain-app/build.gradle.kts")
+yolo_engine = read("brain-app/src/main/java/com/tankrobot/brain/Yolo26LiteRtEngine.kt")
+function_gemma = read("brain-app/src/main/java/com/tankrobot/brain/FunctionGemmaAssistant.kt")
+model_readiness = read("brain-app/src/main/java/com/tankrobot/brain/ModelReadiness.kt")
+if 'abiFilters += "arm64-v8a"' not in brain_gradle:
+    errors.append("Brain APK is not restricted to the Redmi's arm64-v8a ABI")
+if "litert-gpu" in brain_gradle:
+    errors.append("Brain still packages the standalone LiteRT GPU dependency")
+if "Accelerator.CPU" not in yolo_engine or "Accelerator.GPU" in yolo_engine:
+    errors.append("YOLO must use the CPU backend to keep Adreno available for camera/video")
+if "Backend.CPU()" not in function_gemma or "Backend.GPU()" in function_gemma:
+    errors.append("FunctionGemma must use the CPU backend to keep Adreno available for camera/video")
+if "Adreno 612 reserved for camera/video" not in model_readiness:
+    errors.append("Brain model diagnostics do not report the CPU-only accelerator policy")
+if not (ROOT / "scripts/verify-apk-packaging.py").is_file():
+    errors.append("APK role/ABI packaging verifier is missing")
+if "verify-apk-packaging.py" not in workflow:
+    errors.append("CI does not run APK role/ABI packaging verification")
+
 # Normalized tablet drive values are converted to bounded physical PWM on the Brain.
 robot_server = read("brain-app/src/main/java/com/tankrobot/brain/RobotServer.kt")
 for token in ("val pwmRight = (right * 150 / 100).coerceIn(-150, 150)",
