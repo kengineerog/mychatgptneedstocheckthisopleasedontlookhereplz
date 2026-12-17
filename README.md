@@ -62,6 +62,15 @@ APKs are generated at:
 
 Install Brain on the Redmi, the primary controller on the Micromax and the backup controller on the Moto.
 
+## APK sizes and device targeting
+
+The v1.03 artifact contains three separate APKs:
+- `brain-app-debug.apk` is the Redmi Brain. It includes the Android service, LiteRT/LiteRT-LM runtimes and native Whisper backend; it is built for `arm64-v8a` because the Redmi Note 7 Pro is the dedicated Brain target.
+- `controller-app-debug.apk` and `backup-controller-debug.apk` are lightweight tablet remote-control clients. They do not bundle AI runtimes or model weights, so a size around 1 MB is expected.
+- Model weights (`yolo26n.tflite`, `functiongemma-270m.litertlm` and `ggml-tiny.en.bin`) are installed separately on the Redmi. They are deliberately not packed into the APK.
+
+YOLO26n and FunctionGemma run on the Brain CPU. The Adreno 612 is left available for camera preview and video processing.
+
 ## Download and install the AI models
 
 From the repository root, on the Windows build PC:
