@@ -15,6 +15,27 @@ def read(relative: str) -> str:
         errors.append(f"Missing/unreadable {relative}: {exc}")
         return ""
 
+# Phone-side JPEG compression and camera throughput telemetry.
+camera_store = read("brain-app/src/main/java/com/tankrobot/brain/CameraFrameStore.kt")
+for token in ('"economy" -> { targetWidth = 320; targetHeight = 240; jpegQuality = 48 }',
+              '"sharp" -> { targetWidth = 640; targetHeight = 480; jpegQuality = 88 }',
+              'target.compress(Bitmap.CompressFormat.JPEG, quality, out)',
+              '.put("lastFrameBytes", lastFrameBytes)', '.put("fps",'):
+    if token not in camera_store:
+        errors.append(f"Phone-side camera compression/telemetry missing: {token}")
+phone_ui = read("brain-app/src/main/java/com/tankrobot/brain/MainActivity.kt")
+for token in ('setCameraStreamProfile("economy")', 'setCameraStreamProfile("balanced")', 'setCameraStreamProfile("sharp")'):
+    if token not in phone_ui:
+        errors.append(f"Redmi camera compression controls missing {token}")
+service_camera = read("brain-app/src/main/java/com/tankrobot/brain/RobotService.kt")
+if 'put("cameraStream", CameraFrameStore.status())' not in service_camera:
+    errors.append("Camera compression/throughput telemetry is not sent to the tablet")
+for relative in ("controller-app/src/main/java/com/tankrobot/controller/MainActivity.java",
+                 "backup-controller/src/main/java/com/tankrobot/backup/MainActivity.java"):
+    content = read(relative)
+    for token in ("TOGGLE TELEMETRY DETAIL", "BATTERY", "AVAILABLE RAM", "THERMAL STATUS", "CAMERA PROFILE"):
+        if token not in content:
+            errors.append(f"{relative}: detailed telemetry missing {token}")
 # Parse every Android manifest/resource XML file.
 xml_files = list(ROOT.rglob("*.xml"))
 for xml_path in xml_files:
