@@ -98,13 +98,23 @@ object CameraFrameStore {
     fun status(): JSONObject {
         val now = SystemClock.elapsedRealtime()
         val liveFps = if (lastPublishElapsed > 0L && now - lastPublishElapsed <= 1200L) smoothedFps else 0.0
+        val rear = frames["rear"]
+        val rearAgeMs = rear?.let { (System.currentTimeMillis() - it.timestampMs).coerceAtLeast(0L) } ?: -1L
+        val rearLive = rearAgeMs in 0L..1500L
+        val front = frames["front"]
+        val frontAgeMs = front?.let { (System.currentTimeMillis() - it.timestampMs).coerceAtLeast(0L) } ?: -1L
+        val frontLive = frontAgeMs in 0L..1500L
         return settings()
             .put("fps", (liveFps * 10.0).toInt() / 10.0)
             .put("lastFrameBytes", lastFrameBytes)
             .put("estimatedKbps", (lastFrameBytes * liveFps * 8.0 / 1000.0).toInt())
             .put("framesPublished", publishedFrames.get())
-            .put("rearAvailable", frames.containsKey("rear"))
-            .put("frontAvailable", frames.containsKey("front"))
+            .put("rearAvailable", rear != null)
+            .put("rearAgeMs", rearAgeMs)
+            .put("rearLive", rearLive)
+            .put("frontAvailable", front != null)
+            .put("frontAgeMs", frontAgeMs)
+            .put("frontLive", frontLive)
     }
 
     /** Cached MJPEG-only composition; stale boxes disappear when inference stops or goes stale. */
