@@ -1,8 +1,8 @@
-# Build, install and first checks — v1.01.5
+# Build, install and first checks — v1.01.6
 
 1. Install JDK 17+, Android SDK Platform 36 and Android SDK Build-Tools 36.0.0.
 2. Extract this ZIP into a new folder. Do not merge it with v1.01.
-3. In PowerShell, enter the extracted `TankRobot_v1.01.5` folder.
+3. In PowerShell, enter the extracted `TankRobot_v1.01.6` folder.
 4. Run `python .\\scripts\\verify-source.py`.
 5. Run ` .\\build-apks.ps1 -Clean -RunTests `.
 6. If the build succeeds, run ` .\\install-apks.ps1 ` and select the Redmi and Micromax device serials. Install the Moto backup app only if you want to test that device too.
@@ -12,7 +12,7 @@
 
 ## Firmware
 
-v1.01.5 does not modify the ESP32 firmware, GPIO pin mapping, PWM ceiling or safety logic. Do not reflash the ESP32 just for this Android source update.
+v1.01.6 does not modify the ESP32 firmware, GPIO pin mapping, PWM ceiling or safety logic. Do not reflash the ESP32 just for this Android source update.
 
 ## Physical operation
 
