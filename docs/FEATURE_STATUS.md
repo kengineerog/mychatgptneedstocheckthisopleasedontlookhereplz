@@ -6,15 +6,15 @@
 | Tablet-first operator console | Implemented in source | Micromax primary; Moto backup. Redmi is the compute node. |
 | ESP32 bridge | Implemented in source | Requires the existing ESP32 firmware and local Wi-Fi link. |
 | E-stop/disarm UI | Implemented | Persistent rail; ESP32 remains authoritative. |
-| Camera viewer | Implemented in source | Tablet displays the Brain's local rear MJPEG stream. |
-| Camera capture | Implemented with rotation and sequential fallback | Portrait-aware preview transform; rear-first, front fallback, and manual REAR/FRONT switching; needs Redmi hardware verification. |
+| Camera viewer | Implemented in source | Tablet displays the Brain's local rear MJPEG stream; YOLO26 boxes, labels and confidence are overlaid when inference is running. |
+| Camera capture | Existing working v1.02 path preserved | Rear-camera capture path and source frames are unchanged; the MJPEG presentation copy can include YOLO annotations. |
 | Dual vertical sliders | Implemented | UI LEFT maps to physical RIGHT / Driver 1; UI RIGHT maps to physical LEFT / Driver 2. |
 | Joystick | Implemented | Tested differential mixer; parent ScrollView explicitly refuses interception during live joystick gestures. Multi-pointer and cancel-to-neutral paths included. |
 | Speed profiles | Implemented | ECO 40%, CRUISE 65%, HIGH 80%; these are output caps, not speed measurements. |
 | Offline simulator | Added | No network client or motor-command path; demonstrates mixing and speed scaling. |
 | Brain remote action protocol | Implemented in source | Tablet requests compute actions over the paired Brain TCP connection; result is returned as JSON. |
 | Model inventory | Implemented in source | Reports file presence and optional native Whisper availability. |
-| YOLO26n | Runtime integration in source | Tablet starts/stops inference on Brain; requires compatible LiteRT file and on-device benchmark. |
+| YOLO26n | Runtime integration and stream overlay in source | Tablet starts/stops inference on Brain; detections are drawn on a cached MJPEG presentation copy while inference/route source frames remain clean. Requires compatible LiteRT file and on-device benchmark. |
 | FunctionGemma | Runtime integration in source | Tablet loads/queries Brain-hosted LiteRT-LM; community-converted model, GPU preferred with CPU fallback. |
 | Whisper Tiny | Native integration build option | Tablet triggers Brain microphone capture; requires whisper.cpp native library and English model. |
 | TTS | Implemented in source | Tablet can request speech from the Brain's selected Android TTS provider. |
