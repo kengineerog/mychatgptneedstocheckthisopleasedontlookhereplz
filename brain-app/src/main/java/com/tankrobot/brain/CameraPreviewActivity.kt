@@ -5,8 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
-import android.graphics.Matrix
-import android.graphics.RectF
 import android.hardware.Camera
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -28,25 +26,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 /**
- * Rear-first single-camera preview for the Redmi Brain.
- * Camera2 is preferred; Camera1 is the compatibility fallback. Front and rear
- * cameras are switched sequentially, never opened together.
+ * Rear-camera-first preview for the Redmi Brain.
+ * Opens only the rear-facing camera. Camera2 is preferred; Camera1 is a fallback
+ * for vendor HALs that expose a camera but reject Camera2 repeating requests.
  */
 class CameraPreviewActivity : Activity() {
     private lateinit var cameraManager: CameraManager
     private lateinit var preview: TextureView
     private lateinit var info: TextView
     private var rearCameraId: String? = null
-    private var frontCameraId: String? = null
     private var rearLegacyIndex = -1
-    private var frontLegacyIndex = -1
-    @Volatile private var activeFacing = CameraCharacteristics.LENS_FACING_BACK
-    private val selectedCameraId: String? get() =
-        if (activeFacing == CameraCharacteristics.LENS_FACING_BACK) rearCameraId else frontCameraId
-    private val selectedLegacyIndex: Int get() =
-        if (activeFacing == CameraCharacteristics.LENS_FACING_BACK) rearLegacyIndex else frontLegacyIndex
-    private val activeCameraLabel: String get() =
-        if (activeFacing == CameraCharacteristics.LENS_FACING_BACK) "REAR" else "FRONT"
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
 
@@ -94,12 +83,8 @@ class CameraPreviewActivity : Activity() {
         root.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         controls.addView(Button(this).apply {
-            text = "REAR"
-            setOnClickListener { switchCamera(CameraCharacteristics.LENS_FACING_BACK) }
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        controls.addView(Button(this).apply {
-            text = "FRONT"
-            setOnClickListener { switchCamera(CameraCharacteristics.LENS_FACING_FRONT) }
+            text = "RETRY REAR CAMERA"
+            setOnClickListener { closeAll(); startRearPreview() }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         controls.addView(Button(this).apply {
             text = "CLOSE"
@@ -129,7 +114,7 @@ class CameraPreviewActivity : Activity() {
                 val cameraHandler = handler
                 if (cameraHandler == null || !cameraHandler.post {
                     try {
-                        CameraFrameStore.publish(if (activeFacing == CameraCharacteristics.LENS_FACING_BACK) "rear" else "front", snapshot)
+                        CameraFrameStore.publish("rear", snapshot)
                     } catch (_: Exception) {
                     } finally {
                         if (!snapshot.isRecycled) snapshot.recycle()
@@ -141,18 +126,6 @@ class CameraPreviewActivity : Activity() {
                 }
             }
         }
-    }
-
-    private fun switchCamera(facing: Int) {
-        if (activeFacing == facing) { closeAll(); startRearPreview(); return }
-        activeFacing = facing
-        closeAll()
-        if (selectedCameraId == null && selectedLegacyIndex < 0) {
-            info.text = "$activeCameraLabel camera is not available on this device."
-            return
-        }
-        info.text = "Opening $activeCameraLabel camera…"
-        startRearPreview()
     }
 
     private fun inspectRearCamera() {
@@ -169,7 +142,6 @@ class CameraPreviewActivity : Activity() {
                 }
                 descriptions += "ID " + id + "=" + label
                 if (facing == CameraCharacteristics.LENS_FACING_BACK && rearCameraId == null) rearCameraId = id
-                if (facing == CameraCharacteristics.LENS_FACING_FRONT && frontCameraId == null) frontCameraId = id
             }
         } catch (e: Exception) {
             descriptions += "Camera2 enumeration failed: " + (e.message ?: "unknown error")
@@ -179,25 +151,23 @@ class CameraPreviewActivity : Activity() {
             for (index in 0 until Camera.getNumberOfCameras()) {
                 val cameraInfo = Camera.CameraInfo()
                 Camera.getCameraInfo(index, cameraInfo)
-                if (cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_BACK && rearLegacyIndex < 0) rearLegacyIndex = index
-                if (cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_FRONT && frontLegacyIndex < 0) frontLegacyIndex = index
+                if (cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_BACK && rearLegacyIndex < 0) {
+                    rearLegacyIndex = index
+                }
             }
         } catch (_: Exception) { }
 
-        if (rearCameraId == null && rearLegacyIndex < 0 && (frontCameraId != null || frontLegacyIndex >= 0)) {
-            activeFacing = CameraCharacteristics.LENS_FACING_FRONT
-        }
-        if (selectedCameraId == null && selectedLegacyIndex < 0) {
-            info.text = "No usable rear or front camera reported. Camera IDs: " + descriptions.joinToString()
+        if (rearCameraId == null && rearLegacyIndex < 0) {
+            info.text = "No rear-facing camera reported. Camera IDs: " + descriptions.joinToString()
             return
         }
-        info.text = "$activeCameraLabel CAMERA SELECTED • " + descriptions.joinToString()
+        info.text = "REAR CAMERA ONLY • " + descriptions.joinToString()
         if (preview.isAvailable && resumed) startRearPreview()
     }
 
     private fun startRearPreview() {
         if (!resumed || !preview.isAvailable) return
-        val id = selectedCameraId
+        val id = rearCameraId
         if (id == null) {
             startLegacyRearPreview("Camera2 has no rear ID.")
             return
@@ -252,12 +222,7 @@ class CameraPreviewActivity : Activity() {
                                 }
                                 try {
                                     session.setRepeatingRequest(request.build(), null, handler)
-                                    val sensorOrientation = cameraManager.getCameraCharacteristics(id)
-                                        .get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
-                                    runOnUiThread {
-                                        applyPreviewOrientation(sensorOrientation, activeFacing == CameraCharacteristics.LENS_FACING_FRONT)
-                                        info.text = "$activeCameraLabel CAMERA LIVE • Camera2 ID $id • tap the other camera button to switch"
-                                    }
+                                    runOnUiThread { info.text = "REAR CAMERA LIVE • Camera2 ID " + id + " • front camera disabled" }
                                 } catch (e: Exception) {
                                     fallbackToLegacy(attempt, "Camera2 repeating request rejected: " + e.message)
                                 }
@@ -303,18 +268,9 @@ class CameraPreviewActivity : Activity() {
         try { resources.second?.close() } catch (_: Exception) { }
         try { resources.third?.release() } catch (_: Exception) { }
 
-        if (selectedLegacyIndex < 0) {
+        if (rearLegacyIndex < 0) {
             synchronized(lock) { if (generation == attempt) opening = false }
-            if (activeFacing == CameraCharacteristics.LENS_FACING_BACK &&
-                (frontCameraId != null || frontLegacyIndex >= 0)) {
-                runOnUiThread {
-                    activeFacing = CameraCharacteristics.LENS_FACING_FRONT
-                    info.text = reason + " Rear camera unavailable; trying front camera…"
-                    startRearPreview()
-                }
-            } else {
-                runOnUiThread { info.text = reason + " No Camera1 " + activeCameraLabel + " fallback is available." }
-            }
+            runOnUiThread { info.text = reason + " No Camera1 rear fallback is available." }
             return
         }
         startLegacyRearPreview(reason, attempt)
@@ -327,7 +283,7 @@ class CameraPreviewActivity : Activity() {
             opening = true
             ++generation
         }
-        val index = selectedLegacyIndex
+        val index = rearLegacyIndex
         handler?.post {
             var camera: Camera? = null
             try {
@@ -343,20 +299,6 @@ class CameraPreviewActivity : Activity() {
                 parameters.previewFormat = ImageFormat.NV21
                 openedCamera.parameters = parameters
                 openedCamera.setPreviewTexture(texture)
-                val cameraInfo = Camera.CameraInfo()
-                Camera.getCameraInfo(index, cameraInfo)
-                val displayDegrees = when (windowManager.defaultDisplay.rotation) {
-                    Surface.ROTATION_90 -> 90
-                    Surface.ROTATION_180 -> 180
-                    Surface.ROTATION_270 -> 270
-                    else -> 0
-                }
-                val displayOrientation = if (cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_FRONT) {
-                    (360 - (cameraInfo.orientation + displayDegrees) % 360) % 360
-                } else {
-                    (cameraInfo.orientation - displayDegrees + 360) % 360
-                }
-                openedCamera.setDisplayOrientation(displayOrientation)
 
                 val accepted = synchronized(lock) {
                     if (!resumed || generation != attempt) false else {
@@ -370,56 +312,17 @@ class CameraPreviewActivity : Activity() {
                     return@post
                 }
                 openedCamera.startPreview()
-                // Camera1's setDisplayOrientation above already rotates the preview.
-                // Do not apply a second TextureView rotation (which would double-rotate it).
-                runOnUiThread {
-                    preview.setTransform(Matrix())
-                    info.text = "$activeCameraLabel CAMERA LIVE • Camera1 compatibility fallback • $reason"
-                }
+                runOnUiThread { info.text = "REAR CAMERA LIVE • Camera1 compatibility fallback • " + reason }
             } catch (e: Exception) {
                 try { camera?.setPreviewCallback(null) } catch (_: Exception) { }
                 try { camera?.release() } catch (_: Exception) { }
                 synchronized(lock) { if (generation == attempt) opening = false }
-                if (activeFacing == CameraCharacteristics.LENS_FACING_BACK &&
-                    (frontCameraId != null || frontLegacyIndex >= 0)) {
-                    runOnUiThread {
-                        activeFacing = CameraCharacteristics.LENS_FACING_FRONT
-                        info.text = "Rear camera failed; trying front camera…"
-                        startRearPreview()
-                    }
-                } else {
-                    runOnUiThread { info.text = reason + " Camera1 fallback failed: " + e.message }
-                }
+                runOnUiThread { info.text = reason + " Camera1 fallback failed: " + e.message }
             }
         } ?: run {
             synchronized(lock) { if (generation == attempt) opening = false }
             info.text = reason + " Camera thread is unavailable."
         }
-    }
-
-    /**
-     * Correct the TextureView preview for the phone's physical portrait/landscape
-     * orientation. Camera sensors commonly report a landscape-native 90-degree image.
-     */
-    private fun applyPreviewOrientation(sensorOrientation: Int, front: Boolean) {
-        if (!preview.isAvailable || preview.width == 0 || preview.height == 0) return
-        val displayDegrees = when (windowManager.defaultDisplay.rotation) {
-            Surface.ROTATION_90 -> 90
-            Surface.ROTATION_180 -> 180
-            Surface.ROTATION_270 -> 270
-            else -> 0
-        }
-        val rotation = if (front) (360 - (sensorOrientation + displayDegrees) % 360) % 360
-            else (sensorOrientation - displayDegrees + 360) % 360
-        val matrix = Matrix()
-        val cx = preview.width / 2f
-        val cy = preview.height / 2f
-        matrix.setRotate(rotation.toFloat(), cx, cy)
-        val bounds = RectF(0f, 0f, preview.width.toFloat(), preview.height.toFloat())
-        matrix.mapRect(bounds)
-        val scale = maxOf(preview.width / bounds.width(), preview.height / bounds.height())
-        matrix.postScale(scale, scale, cx, cy)
-        preview.setTransform(matrix)
     }
 
     private fun closeAll() {
