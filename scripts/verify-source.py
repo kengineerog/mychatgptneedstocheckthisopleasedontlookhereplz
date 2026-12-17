@@ -70,7 +70,7 @@ for module, package in (("controller-app", "controller"), ("backup-controller", 
 for module in ("brain-app", "controller-app", "backup-controller"):
     gradle = read(f"{module}/build.gradle.kts")
     if 'versionName = "1.03"' not in gradle:
-        errors.append(f"{module}: versionName is not 1.02")
+        errors.append(f"{module}: versionName is not 1.03")
 
 # Tablet -> Brain remote action protocol is wired end-to-end.
 server = read("brain-app/src/main/java/com/tankrobot/brain/RobotServer.kt")
@@ -107,16 +107,16 @@ for module, package in (("controller-app", "controller"), ("backup-controller", 
     if "JoystickScrollView" not in activity or "scroll.setJoystick(joystick)" not in activity:
         errors.append(f"{module}: joystick-aware parent ScrollView is not connected")
 
-# Rear-camera selection and fallback must be explicit and front streaming disabled.
+# Camera selection, orientation correction, and sequential front fallback must be explicit.
 camera = read("brain-app/src/main/java/com/tankrobot/brain/CameraPreviewActivity.kt")
 relay = read("brain-app/src/main/java/com/tankrobot/brain/MjpegServer.kt")
-for token in ("LENS_FACING_BACK", "CAMERA_FACING_BACK", "fallbackToLegacy", "Camera1 compatibility fallback"):
+for token in ("LENS_FACING_BACK", "LENS_FACING_FRONT", "CAMERA_FACING_BACK", "fallbackToLegacy", "applyPreviewOrientation", "setDisplayOrientation", "Camera1 compatibility fallback"):
     if token not in camera:
         errors.append(f"Rear-camera implementation is missing {token}")
 if "frontView" in camera:
-    errors.append("Rear-camera preview still declares a separate front preview view")
+    errors.append("Camera preview unexpectedly declares a second simultaneous TextureView")
 if "/rear.mjpg" not in relay or "FRONT CAMERA</h3><img src='/front.mjpg'" in relay:
-    errors.append("MJPEG landing page is not rear-camera-first")
+    errors.append("MJPEG landing page is missing its rear-first stream or exposes an invalid front embed")
 
 # The Redmi is explicitly described as a compute node and exposes the rear capture launcher.
 brain_ui = read("brain-app/src/main/java/com/tankrobot/brain/MainActivity.kt")
@@ -152,7 +152,7 @@ print(f"PASS: parsed {len(xml_files)} XML files")
 print("PASS: primary/backup controller UI, client and joystick source parity")
 print("PASS: tablet-to-Brain action protocol and all declared action handlers")
 print("PASS: joystick scroll interception, cancel and detach neutralization")
-print("PASS: rear-camera selection, fallback markers and rear-first relay")
+print("PASS: portrait camera rotation, rear-first/front fallback selection and selectable MJPEG relay")
 print("PASS: model download/export/push scripts and documentation")
 print("PASS: v1.02 module versions and pinned Gradle/Kotlin toolchain")
 print("NOTE: this is a structural audit, not a Kotlin/Java compile.")
