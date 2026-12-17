@@ -243,6 +243,12 @@ for relative in ("controller-app/src/main/java/com/tankrobot/controller/MainActi
     content = read(relative)
     if "headingCompass = new MiniCompassView(this)" not in content or "headingCompass.setHeading(latestYaw, imuAvailable" not in content:
         errors.append(f"{relative}: mini compass is not mounted below the camera or linked to IMU telemetry")
+    if content.count("cameraCaption.setText(") != 1:
+        errors.append(f"{relative}: camera stream telemetry caption is overwritten or missing")
+    if "if (detailedTelemetry && diagnostics != null)" not in content:
+        errors.append(f"{relative}: detailed telemetry toggle is not wired to diagnostics rendering")
+    if 'cameraStream.optInt("estimatedKbps")' not in content:
+        errors.append(f"{relative}: camera bitrate telemetry is missing from the operator display")
 
 # Warning display must take priority over camera capture and release the camera before torch pulses.
 warning = read("brain-app/src/main/java/com/tankrobot/brain/WarningManager.kt")
