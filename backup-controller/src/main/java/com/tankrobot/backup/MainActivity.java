@@ -72,7 +72,7 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     private int speedPercent = 70;
     private double latestYaw, headingTarget;
     private long lastStatusAtMs;
-    private boolean imuAvailable, imuBiasReady;
+    private boolean imuAvailable, imuBiasReady, detailedTelemetry = true;
     private String brainIp = "10.10.10.10";
     private final Handler driveHandler = new Handler(Looper.getMainLooper());
     private final Runnable driveHeartbeat = new Runnable() {
@@ -318,6 +318,10 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         telemetry.setPadding(dp(10), dp(10), dp(10), dp(10));
         telemetry.setBackground(roundRect(0xFF0D1722, LINE, 8));
         telemetryCard.addView(telemetry);
+        telemetryCard.addView(button("TOGGLE TELEMETRY DETAIL", 0xFF344B60, v -> {
+            detailedTelemetry = !detailedTelemetry;
+            client.send("ping");
+        }));
         telemetryCard.addView(button("REQUEST STATUS UPDATE", 0xFF344B60, v -> client.send("ping")));
         telemetryCard.addView(button("OPEN OFFLINE DRIVE SIMULATOR", 0xFF245B75, v ->
                 startActivity(new Intent(this, DriveSimulatorActivity.class))));
@@ -669,15 +673,40 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                 status.setText((espConnected ? "●  ESP32 ONLINE" : "●  ESP32 OFFLINE") +
                         (estopActive ? "  /  E-STOP LATCHED" : (rightArmed || leftArmed ? "  /  TRACKS ARMED" : "  /  DISARMED")));
                 status.setTextColor(estopActive ? 0xFFFF7777 : (espConnected ? 0xFF66D6A5 : AMBER));
-                telemetry.setText("BRAIN  " + brainIp +
-                        "\nESP32  " + (espConnected ? "CONNECTED" : "OFFLINE") +
-                        "\nE-STOP  " + (estopActive ? "LATCHED" : "CLEAR") +
-                        "\nPHYSICAL RIGHT / D1  " + (rightArmed ? "ARMED" : "DISARMED") +
-                        "\nPHYSICAL LEFT / D2  " + (leftArmed ? "ARMED" : "DISARMED") +
-                        "\nIMU YAW  " + String.format(java.util.Locale.US, "%.1f°", latestYaw) +
-                        "  •  gyro ready " + imuBiasReady +
-                        "\nIMU MOUNT  " + (imu != null && imu.optBoolean("calibrated") ? "CALIBRATED" : "NOT CALIBRATED") +
-                        "\nCAMERA RELAY  " + cameraUrl());
+                JSONObject cameraStream = value.optJSONObject("cameraStream");
+                JSONObject diagnostics = value.optJSONObject("diagnostics");
+                StringBuilder telemetryText = new StringBuilder()
+                        .append("BRAIN  ").append(brainIp)
+                        .append("\nESP32  ").append(espConnected ? "CONNECTED" : "OFFLINE")
+                        .append("\nE-STOP  ").append(estopActive ? "LATCHED" : "CLEAR")
+                        .append("\nPHYSICAL RIGHT / D1  ").append(rightArmed ? "ARMED" : "DISARMED")
+                        .append("\nPHYSICAL LEFT / D2  ").append(leftArmed ? "ARMED" : "DISARMED")
+                        .append("\nIMU YAW  ").append(String.format(java.util.Locale.US, "%.1f°", latestYaw))
+                        .append("  •  gyro ready ").append(imuBiasReady)
+                        .append("\nIMU MOUNT  ").append(imu != null && imu.optBoolean("calibrated") ? "CALIBRATED" : "NOT CALIBRATED");
+                if (cameraStream != null) {
+                    telemetryText.append("\nCAMERA  ").append(cameraStream.optInt("width")).append("×").append(cameraStream.optInt("height"))
+                            .append("  JPEG ").append(cameraStream.optInt("jpegQuality"))
+                            .append("  ").append(cameraStream.optDouble("fps", 0)).append(" FPS")
+                            .append("  ").append(cameraStream.optInt("lastFrameBytes") / 1024).append(" KB/frame")
+                            .append("\nCAMERA PROFILE  ").append(cameraStream.optString("profile", "unknown").toUpperCase(java.util.Locale.US));
+                }
+                if (detailedTelemetry && diagnostics != null) {
+                    telemetryText.append("\n\nBRAIN DIAGNOSTICS")
+                            .append("\nBATTERY  ").append(String.format(java.util.Locale.US, "%.0f%%", diagnostics.optDouble("batteryPercent", -1)))
+                            .append("  •  ").append(String.format(java.util.Locale.US, "%.1f°C", diagnostics.optDouble("batteryTemperatureC", -1)))
+                            .append("\nAVAILABLE RAM  ").append(diagnostics.optLong("systemAvailableRamMb", -1)).append(" MB")
+                            .append("\nAPP HEAP  ").append(diagnostics.optLong("heapUsedMb", -1)).append(" / ").append(diagnostics.optLong("heapMaxMb", -1)).append(" MB")
+                            .append("\nCPU CORES  ").append(diagnostics.optInt("processors", -1))
+                            .append("  •  THERMAL STATUS ").append(diagnostics.optInt("thermalStatus", -1))
+                            .append("\nPOWER SAVE  ").append(diagnostics.optBoolean("powerSaveMode"));
+                }
+                telemetry.setText(telemetryText.toString());
+                cameraCaption.setText(cameraStream == null ? "CAMERA RELAY  •  " + cameraUrl() :
+                        "CAMERA  •  " + cameraStream.optString("profile").toUpperCase(java.util.Locale.US) +
+                        "  •  " + cameraStream.optInt("width") + "×" + cameraStream.optInt("height") +
+                        "  •  JPEG " + cameraStream.optInt("jpegQuality") +
+                        "  •  " + cameraStream.optDouble("fps", 0) + " FPS");
                 JSONObject calibration = value.optJSONObject("driveCalibration");
                 if (calibration != null && brainRightTrim != null && brainLeftTrim != null) {
                     int right = (int)Math.round(calibration.optDouble("physicalRightGain", 1.0) * 100.0) - 80;
