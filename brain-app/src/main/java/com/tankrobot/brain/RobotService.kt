@@ -52,6 +52,7 @@ class RobotService : Service() {
     override fun onCreate() {
         super.onCreate()
         current = this
+        CameraFrameStore.initialize(this)
         routes = RouteRecorder(this)
         imu = ImuMonitor(this).also { it.start() }
         models = ModelReadiness(this)
@@ -93,6 +94,7 @@ class RobotService : Service() {
                 val extras = JSONObject().put("vision", visionState).put("diagnostics", lastSystemDiagnostics)
                     .put("models", models.report()).put("routeRecording", routes.isRecording())
                     .put("driveCalibration", driveCalibration.snapshot())
+                    .put("cameraStream", CameraFrameStore.status())
                     .put("cameras", JSONObject().put("frontAvailable", front != null).put("rearAvailable", rear != null))
                 server.broadcastStatus(snapshot, extras)
             } catch (_: Exception) { }
@@ -117,6 +119,7 @@ class RobotService : Service() {
     fun emergencyStop() { bridge.send(JSONObject().put("type", "estop")); releaseWakeLock() }
     fun resetEmergencyStop() { bridge.send(JSONObject().put("type", "reset_estop")); releaseWakeLock() }
     fun calibrateMount(): Boolean = imu.calibrateMount()
+    fun setCameraStreamProfile(profile: String): JSONObject = CameraFrameStore.setProfile(this, profile)
     fun startRoute(): String { lastFrontKeyframe = 0L; lastRearKeyframe = 0L; return routes.start().absolutePath }
     fun stopRoute(): String = routes.stop()?.absolutePath ?: "No active route"
     fun getClientState(): String = clientState
