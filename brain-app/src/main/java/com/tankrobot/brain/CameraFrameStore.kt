@@ -95,13 +95,17 @@ object CameraFrameStore {
     /** Clean, compressed source frame for inference and route recording. */
     fun snapshot(name: String): Frame? = frames[name]
 
-    fun status(): JSONObject = settings()
-        .put("fps", (smoothedFps * 10.0).toInt() / 10.0)
-        .put("lastFrameBytes", lastFrameBytes)
-        .put("estimatedKbps", (lastFrameBytes * smoothedFps * 8.0 / 1000.0).toInt())
-        .put("framesPublished", publishedFrames.get())
-        .put("rearAvailable", frames.containsKey("rear"))
-        .put("frontAvailable", frames.containsKey("front"))
+    fun status(): JSONObject {
+        val now = SystemClock.elapsedRealtime()
+        val liveFps = if (lastPublishElapsed > 0L && now - lastPublishElapsed <= 1200L) smoothedFps else 0.0
+        return settings()
+            .put("fps", (liveFps * 10.0).toInt() / 10.0)
+            .put("lastFrameBytes", lastFrameBytes)
+            .put("estimatedKbps", (lastFrameBytes * liveFps * 8.0 / 1000.0).toInt())
+            .put("framesPublished", publishedFrames.get())
+            .put("rearAvailable", frames.containsKey("rear"))
+            .put("frontAvailable", frames.containsKey("front"))
+    }
 
     /** Cached MJPEG-only composition; stale boxes disappear when inference stops or goes stale. */
     fun snapshotForStream(name: String): Frame? {
