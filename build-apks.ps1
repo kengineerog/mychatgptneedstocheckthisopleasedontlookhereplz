@@ -206,14 +206,14 @@ if ($WithWhisper) {
     $tasks += '-PwithWhisperNative=true'
 }
 
-Write-Host "`nBuilding TankRobot v1.01.6 (Gradle $GradleVersion)..." -ForegroundColor Cyan
+Write-Host "`nBuilding TankRobot v1.02 (Gradle $GradleVersion)..." -ForegroundColor Cyan
 $buildArguments = @('--no-daemon', '--stacktrace') + $tasks
 Invoke-Gradle -GradleArguments $buildArguments
 if ($script:LastGradleExitCode -ne 0) {
     throw "Android build failed with exit code $script:LastGradleExitCode. Capture the full output with: .\build-apks.ps1 -Clean -RunTests *> .\build-log.txt"
 }
 
-Write-Host "`nTankRobot v1.01.6 debug APKs:" -ForegroundColor Green
+Write-Host "`nTankRobot v1.02 debug APKs:" -ForegroundColor Green
 Write-Host (Join-Path $Root 'brain-app\build\outputs\apk\debug\brain-app-debug.apk')
 Write-Host (Join-Path $Root 'controller-app\build\outputs\apk\debug\controller-app-debug.apk')
 Write-Host (Join-Path $Root 'backup-controller\build\outputs\apk\debug\backup-controller-debug.apk')
