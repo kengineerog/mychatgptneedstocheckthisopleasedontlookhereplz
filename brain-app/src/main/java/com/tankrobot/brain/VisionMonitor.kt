@@ -46,16 +46,17 @@ class VisionMonitor(context: Context, private val onResult: (JSONObject) -> Unit
     private fun loadAndStart(runGeneration: Long) {
         var runtime: Yolo26LiteRtEngine? = null
         try {
-            runtime = Yolo26LiteRtEngine(modelFile)
-            val backend = runtime.load()
+            val loadedRuntime = Yolo26LiteRtEngine(modelFile)
+            runtime = loadedRuntime
+            val backend = loadedRuntime.load()
 
             synchronized(lifecycleLock) {
                 if (closed || !active.get() || generation.get() != runGeneration) {
-                    try { runtime.close() } catch (_: Exception) { }
+                    try { loadedRuntime.close() } catch (_: Exception) { }
                     return
                 }
 
-                engine = runtime
+                engine = loadedRuntime
                 latest = JSONObject().put("running", true).put("message", "YOLO26n active").put("backend", backend)
                 onResult(latest)
                 inferenceTask = worker.scheduleWithFixedDelay({
