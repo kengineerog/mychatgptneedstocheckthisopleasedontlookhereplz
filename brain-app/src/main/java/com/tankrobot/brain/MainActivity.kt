@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
 
 /**
  * Tank Brain is the onboard compute node. The paired tablet is the operator console.
@@ -166,13 +167,17 @@ class MainActivity : Activity() {
                 if (temporary.length() <= minimumBytes) {
                     throw IllegalStateException("File is too small (" + temporary.length() + " bytes); file may be incomplete")
                 }
-                if (destination.exists() && !destination.delete()) {
-                    throw IllegalStateException("Could not replace existing model file")
+                val backup = File(service.models.modelDirectory, "$targetName.previous")
+                if (backup.exists()) backup.delete()
+                if (destination.exists() && !destination.renameTo(backup)) {
+                    throw IllegalStateException("Could not stage the existing model file for replacement")
                 }
-                if (!temporary.renameTo(destination)) {
-                    temporary.copyTo(destination, overwrite = true)
-                    temporary.delete()
+                val installed = temporary.renameTo(destination)
+                if (!installed) {
+                    if (backup.exists()) backup.renameTo(destination)
+                    throw IllegalStateException("Could not move the verified model file into place")
                 }
+                if (backup.exists()) backup.delete()
                 imported++
                 messages += "Installed $targetName (" + destination.length() + " bytes)"
             } catch (e: Exception) {
