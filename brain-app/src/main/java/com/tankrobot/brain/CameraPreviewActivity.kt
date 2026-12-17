@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.ImageFormat
 import android.hardware.Camera
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -111,7 +110,8 @@ class CameraPreviewActivity : Activity() {
                     publishing.set(false)
                     return
                 }
-                handler?.post {
+                val cameraHandler = handler
+                if (cameraHandler == null || !cameraHandler.post {
                     try {
                         CameraFrameStore.publish("rear", snapshot)
                     } catch (_: Exception) {
@@ -119,7 +119,7 @@ class CameraPreviewActivity : Activity() {
                         if (!snapshot.isRecycled) snapshot.recycle()
                         publishing.set(false)
                     }
-                } ?: run {
+                }) {
                     if (!snapshot.isRecycled) snapshot.recycle()
                     publishing.set(false)
                 }
@@ -143,8 +143,7 @@ class CameraPreviewActivity : Activity() {
                 if (facing == CameraCharacteristics.LENS_FACING_BACK && rearCameraId == null) rearCameraId = id
             }
         } catch (e: Exception) {
-            info.text = "Camera enumeration failed: " + e.message
-            return
+            descriptions += "Camera2 enumeration failed: " + (e.message ?: "unknown error")
         }
 
         try {
