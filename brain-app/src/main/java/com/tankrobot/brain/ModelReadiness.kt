@@ -31,7 +31,7 @@ class ModelReadiness(context: Context) {
         val r = report()
         return "Models folder: ${r.optString("directory")}\n" +
             "YOLO26n LiteRT file: ${r.optBoolean("yolo26nPresent")} (GPU/CPU runtime integrated)\n" +
-            "FunctionGemma LiteRT-LM file: ${r.optBoolean("functionGemmaPresent")} (CPU backend)\n" +
+            "FunctionGemma LiteRT-LM file: ${r.optBoolean("functionGemmaPresent")} (GPU preferred; CPU fallback)\n" +
             "Whisper Tiny file: ${r.optBoolean("whisperTinyPresent")}\n" +
             "Whisper native backend: ${r.optBoolean("whisperNativeBuilt")}\n" +
             "Selected Android TTS engine: ${r.optString("phononTtsDefaultEngine")}\n" +
