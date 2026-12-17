@@ -23,4 +23,4 @@ adb -s $BrainSerial install -r $Apks.Brain; if ($LASTEXITCODE -ne 0) { throw 'Ta
 Write-Host 'Installing Tank Controller on Micromax...' -ForegroundColor Cyan
 adb -s $TabletSerial install -r $Apks.Controller; if ($LASTEXITCODE -ne 0) { throw 'Micromax installation failed.' }
 if ($InstallMoto) { Write-Host 'Installing backup controller on Moto G...' -ForegroundColor Cyan; adb -s $MotoSerial install -r $Apks.Backup; if ($LASTEXITCODE -ne 0) { throw 'Moto G backup installation failed.' } }
-Write-Host 'v1.01.5 APK installation complete.' -ForegroundColor Green
+Write-Host 'v1.01.6 APK installation complete.' -ForegroundColor Green
