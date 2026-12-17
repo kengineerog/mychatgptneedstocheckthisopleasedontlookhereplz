@@ -8,7 +8,7 @@ Model weights are not bundled in the source repository. They are large, separate
 |---|---|---|---|
 | `yolo26n.tflite` | YOLO26n | LiteRT | Export FP32, 640×640, end-to-end. Brain attempts GPU, then CPU. |
 | `functiongemma-270m.litertlm` | FunctionGemma 270M | LiteRT-LM | Community-converted artifact, not an official Google LiteRT-LM release. Check its model card/license. |
-| `ggml-tiny.en.bin` | Whisper Tiny English | whisper.cpp | Requires optional JNI/native build; English-only. |
+| `ggml-tiny.en.bin` | Whisper Tiny English | whisper.cpp | Requires JNI/native build; English-only. |
 
 ## Install models directly on the Redmi
 
@@ -50,7 +50,7 @@ Pair the Micromax controller with Tank Brain, then open **BRAIN OPERATIONS**:
 
 A model file being present does not guarantee its export tensor layout, runtime backend, GPU driver or memory use will be compatible with this phone. Check action results and diagnostics rather than assuming success.
 
-## Build Whisper into the Brain APK
+## Build Whisper into the Brain APK (required for transcription)
 
 Whisper model weights alone are insufficient. From the repository root, run the Whisper source setup and build the Brain APK with the native backend enabled:
 
