@@ -22,3 +22,10 @@
 | Diagnostic export | Added | Shares a text report only when the user explicitly chooses a share target. |
 
 A source feature is not considered device-verified until tested on the Redmi, Micromax and Moto. The v1.02 controller redesign still requires a clean Android build and physical-device UI verification.
+
+
+## v1.02 UI follow-up
+- Tank Brain mission-control navigation: implemented in source; the navigation buttons jump to safety/status, vision, AI, route and system sections.
+- Persistent Brain E-stop, disarm and reset-latch controls: implemented in source; reset leaves tracks disarmed.
+- Controller joystick gesture capture: implemented in both controller modules, including vertical-scroll interception prevention, multi-pointer handling and cancel-to-neutral.
+- Build/device verification for these follow-up changes: pending a clean Windows build and touch testing on the Micromax and Moto.
