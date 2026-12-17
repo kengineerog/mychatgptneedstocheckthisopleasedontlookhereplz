@@ -53,6 +53,8 @@ public class MainActivity extends Activity implements RobotClient.Listener {
     private LinearLayout root;
     private TextView brainConsoleOutput;
     private EditText brainPromptInput;
+    private SeekBar brainRightTrim, brainLeftTrim;
+    private TextView brainRightTrimLabel, brainLeftTrimLabel;
 
     /** Parent scroll container never intercepts while the joystick owns a pointer. */
     private static final class JoystickScrollView extends ScrollView {
@@ -350,6 +352,58 @@ public class MainActivity extends Activity implements RobotClient.Listener {
         sensorActions.addView(button("CALIBRATE MOUNT", 0xFF77511F, v -> requestBrain("imu_calibrate_mount", null)), weighted(1f, dp(46)));
         sensorActions.addView(button("COMPARE ROUTE", 0xFF344B60, v -> requestBrain("route_compare", null)), weighted(1f, dp(46)));
         brainOps.addView(sensorActions);
+
+        brainOps.addView(text("DRIVETRAIN TRIM  •  MANUAL ONLY / NO ENCODERS", 11, true, CYAN));
+        brainRightTrimLabel = text("PHYSICAL RIGHT / D1: 100%", 10, true, TEXT);
+        brainOps.addView(brainRightTrimLabel);
+        brainRightTrim = new SeekBar(this);
+        brainRightTrim.setMax(40);
+        brainRightTrim.setProgress(20);
+        brainOps.addView(brainRightTrim, matchWrap());
+        brainRightTrim.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                brainRightTrimLabel.setText("PHYSICAL RIGHT / D1: " + (80 + progress) + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        brainLeftTrimLabel = text("PHYSICAL LEFT / D2: 100%", 10, true, TEXT);
+        brainOps.addView(brainLeftTrimLabel);
+        brainLeftTrim = new SeekBar(this);
+        brainLeftTrim.setMax(40);
+        brainLeftTrim.setProgress(20);
+        brainOps.addView(brainLeftTrim, matchWrap());
+        brainLeftTrim.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                brainLeftTrimLabel.setText("PHYSICAL LEFT / D2: " + (80 + progress) + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        brainOps.addView(button("SAVE TRACK TRIM ON BRAIN", 0xFF77511F, v -> {
+            if (client == null || !client.isPaired()) { toast("Pair with Tank Brain first."); return; }
+            client.sendBrainTrim((80 + brainRightTrim.getProgress()) / 100f,
+                    (80 + brainLeftTrim.getProgress()) / 100f);
+            brainConsoleOutput.setText("Saving drivetrain trim on the Redmi Brain…");
+        }));
+        brainOps.addView(text("Trim range is 80–120%. This is a manual output multiplier, not measured wheel speed or encoder calibration.", 10, false, MUTED));
+
+        EditText warningInput = new EditText(this);
+        warningInput.setSingleLine(false);
+        warningInput.setMinLines(2);
+        warningInput.setHint("Human-approved warning text…");
+        styleInput(warningInput);
+        brainOps.addView(warningInput, matchWrap());
+        brainOps.addView(button("APPROVE + PULSE BRAIN FLASHLIGHT (10 S)", 0xFF9A5A00, v ->
+                new AlertDialog.Builder(this)
+                        .setTitle("Approve warning pulse")
+                        .setMessage("Send this warning to the Redmi and pulse its flashlight for up to 10 seconds?\\n\\n" + warningInput.getText().toString().trim())
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("APPROVE", (dialog, which) ->
+                                requestBrain("warning_show", warningInput.getText().toString()))
+                        .show()));
+        brainOps.addView(button("STOP BRAIN WARNING / FLASHLIGHT", 0xFF35485B, v ->
+                requestBrain("warning_stop", null)));
         brainOps.addView(button("FULL BRAIN DIAGNOSTICS", 0xFF344B60, v -> requestBrain("system_diagnostics", null)));
         brainConsoleOutput = text("Brain action results will appear here. Pair with Tank Brain to enable remote operations.", 10, false, MUTED);
         brainConsoleOutput.setPadding(dp(10), dp(10), dp(10), dp(10));
@@ -608,6 +662,13 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                         "  •  gyro ready " + imuBiasReady +
                         "\nIMU MOUNT  " + (imu != null && imu.optBoolean("calibrated") ? "CALIBRATED" : "NOT CALIBRATED") +
                         "\nCAMERA RELAY  " + cameraUrl());
+                JSONObject calibration = value.optJSONObject("driveCalibration");
+                if (calibration != null && brainRightTrim != null && brainLeftTrim != null) {
+                    int right = (int)Math.round(calibration.optDouble("physicalRightGain", 1.0) * 100.0) - 80;
+                    int left = (int)Math.round(calibration.optDouble("physicalLeftGain", 1.0) * 100.0) - 80;
+                    brainRightTrim.setProgress(Math.max(0, Math.min(40, right)));
+                    brainLeftTrim.setProgress(Math.max(0, Math.min(40, left)));
+                }
                 JSONObject models = value.optJSONObject("models");
                 String modelSummary = models == null ? "Model inventory not reported yet" :
                         "YOLO26n: " + models.optBoolean("yolo26nPresent") +
