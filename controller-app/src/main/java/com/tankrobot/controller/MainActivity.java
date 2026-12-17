@@ -689,6 +689,8 @@ public class MainActivity extends Activity implements RobotClient.Listener {
                             .append("  JPEG ").append(cameraStream.optInt("jpegQuality"))
                             .append("  ").append(cameraStream.optDouble("fps", 0)).append(" FPS")
                             .append("  ").append(cameraStream.optInt("lastFrameBytes") / 1024).append(" KB/frame")
+                            .append("  •  ").append(cameraStream.optInt("estimatedKbps")).append(" kbps")
+                            .append("  •  frames ").append(cameraStream.optLong("framesPublished"))
                             .append("\nCAMERA PROFILE  ").append(cameraStream.optString("profile", "unknown").toUpperCase(java.util.Locale.US));
                 }
                 if (detailedTelemetry && diagnostics != null) {
