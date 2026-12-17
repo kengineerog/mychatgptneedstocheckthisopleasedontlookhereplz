@@ -33,16 +33,22 @@ class CameraPreviewActivity : Activity() {
     private var allowedIds: Set<String>? = null
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
+
+    private val cameraLock = Any()
     private val devices = mutableMapOf<String, CameraDevice>()
     private val sessions = mutableMapOf<String, CameraCaptureSession>()
     private val surfaces = mutableMapOf<String, Surface>()
+    private val opening = mutableSetOf<String>()
+    private val openGeneration = mutableMapOf<String, Int>()
     private val lastFrameAt = mutableMapOf<String, Long>()
+    @Volatile private var resumed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "Camera permission is required", Toast.LENGTH_LONG).show()
-            finish(); return
+            finish()
+            return
         }
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
         thread = HandlerThread("TankCameraPreview").also { it.start() }
@@ -114,84 +120,178 @@ class CameraPreviewActivity : Activity() {
                 if (allowedIds?.contains(cameraId) == true) openCamera(cameraId, view)
                 else view.setBackgroundColor(0xFF263238.toInt())
             }
+
             override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) = Unit
-            override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean { closeCamera(cameraId); return true }
+
+            override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+                closeCamera(cameraId)
+                return true
+            }
+
             override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {
                 val now = SystemClock.elapsedRealtime()
-                val previous = lastFrameAt[cameraId] ?: 0L
+                val previous = synchronized(cameraLock) { lastFrameAt[cameraId] ?: 0L }
                 if (now - previous < 125L) return
-                lastFrameAt[cameraId] = now
+                synchronized(cameraLock) { lastFrameAt[cameraId] = now }
+
+                val frameBitmap = view.bitmap ?: return
+                val key = if (cameraId == backId) "rear" else "front"
                 try {
-                    val frameBitmap = view.bitmap ?: return
-                    val key = if (cameraId == backId) "rear" else "front"
-                    try {
-                        CameraFrameStore.publish(key, frameBitmap)
-                    } finally {
-                        if (!frameBitmap.isRecycled) frameBitmap.recycle()
-                    }
-                    val frame = CameraFrameStore.snapshot(key)
-                } catch (_: Exception) { }
+                    CameraFrameStore.publish(key, frameBitmap)
+                } catch (_: Exception) {
+                    // A frame can become unavailable while the activity is being paused.
+                } finally {
+                    if (!frameBitmap.isRecycled) frameBitmap.recycle()
+                }
             }
         }
         if (view.isAvailable && allowedIds?.contains(cameraId) == true) openCamera(cameraId, view)
     }
 
     private fun openCamera(cameraId: String, view: TextureView) {
+        val attempt = synchronized(cameraLock) {
+            if (!resumed || devices.containsKey(cameraId) || !opening.add(cameraId)) return
+            val next = (openGeneration[cameraId] ?: 0) + 1
+            openGeneration[cameraId] = next
+            next
+        }
+
         try {
-            val tex = view.surfaceTexture ?: return
-            tex.setDefaultBufferSize(640, 480)
-            val surface = Surface(tex)
-            surfaces[cameraId] = surface
+            val texture = view.surfaceTexture
+            if (texture == null) {
+                closeCamera(cameraId)
+                return
+            }
+            texture.setDefaultBufferSize(640, 480)
+            val surface = Surface(texture)
+            synchronized(cameraLock) {
+                if (!resumed || openGeneration[cameraId] != attempt) {
+                    opening.remove(cameraId)
+                    surface.release()
+                    return
+                }
+                surfaces[cameraId] = surface
+            }
+
             cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
-                    devices[cameraId] = camera
-                    val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
-                    request.addTarget(surface)
-                    request.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-                    val ranges = cameraManager.getCameraCharacteristics(cameraId)
-                        .get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-                    val chosen = ranges?.filter { it.upper <= 30 }?.maxByOrNull { it.upper }
-                    if (chosen != null) request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, chosen)
-                    camera.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
-                        override fun onConfigured(session: CameraCaptureSession) {
-                            sessions[cameraId] = session
-                            try { session.setRepeatingRequest(request.build(), null, handler) } catch (e: Exception) {
-                                runOnUiThread { info.text = "Preview request failed for camera $cameraId: ${e.message}" }
+                    val accepted = synchronized(cameraLock) {
+                        opening.remove(cameraId)
+                        if (!resumed || openGeneration[cameraId] != attempt) {
+                            false
+                        } else {
+                            devices[cameraId] = camera
+                            true
+                        }
+                    }
+                    if (!accepted) {
+                        camera.close()
+                        return
+                    }
+
+                    try {
+                        val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                        request.addTarget(surface)
+                        request.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+                        val ranges = cameraManager.getCameraCharacteristics(cameraId)
+                            .get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+                        val chosen = ranges?.filter { it.upper <= 30 }?.maxByOrNull { it.upper }
+                        if (chosen != null) request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, chosen)
+
+                        camera.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
+                            override fun onConfigured(session: CameraCaptureSession) {
+                                val acceptedSession = synchronized(cameraLock) {
+                                    if (!resumed || openGeneration[cameraId] != attempt || devices[cameraId] !== camera) {
+                                        false
+                                    } else {
+                                        sessions[cameraId] = session
+                                        true
+                                    }
+                                }
+                                if (!acceptedSession) {
+                                    session.close()
+                                    return
+                                }
+                                try {
+                                    session.setRepeatingRequest(request.build(), null, handler)
+                                } catch (e: Exception) {
+                                    runOnUiThread { info.text = "Preview request failed for camera $cameraId: ${e.message}" }
+                                    closeCamera(cameraId)
+                                }
                             }
-                        }
-                        override fun onConfigureFailed(session: CameraCaptureSession) {
-                            runOnUiThread { info.text = "Camera $cameraId session configuration failed; simultaneous preview may not be supported." }
-                            session.close()
-                        }
-                    }, handler)
+
+                            override fun onConfigureFailed(session: CameraCaptureSession) {
+                                session.close()
+                                closeCameraIfCurrent(cameraId, attempt)
+                                runOnUiThread {
+                                    info.text = "Camera $cameraId session configuration failed; simultaneous preview may not be supported."
+                                }
+                            }
+                        }, handler)
+                    } catch (e: Exception) {
+                        closeCameraIfCurrent(cameraId, attempt)
+                        runOnUiThread { info.text = "Could not start camera $cameraId: ${e.message}" }
+                    }
                 }
+
                 override fun onDisconnected(camera: CameraDevice) {
-                    camera.close(); devices.remove(cameraId)
-                    runOnUiThread { info.text = "Camera $cameraId disconnected. The device may not support both streams concurrently." }
+                    camera.close()
+                    closeCameraIfCurrent(cameraId, attempt)
+                    runOnUiThread {
+                        info.text = "Camera $cameraId disconnected. The device may not support both streams concurrently."
+                    }
                 }
+
                 override fun onError(camera: CameraDevice, error: Int) {
-                    camera.close(); devices.remove(cameraId)
+                    camera.close()
+                    closeCameraIfCurrent(cameraId, attempt)
                     runOnUiThread { info.text = "Camera $cameraId failed (error $error). Concurrent capture may be unsupported." }
                 }
             }, handler)
         } catch (e: Exception) {
+            closeCameraIfCurrent(cameraId, attempt)
             info.text = "Could not open camera $cameraId: ${e.message}"
         }
     }
 
-    private fun closeCamera(id: String) {
-        try { sessions.remove(id)?.close() } catch (_: Exception) { }
-        try { devices.remove(id)?.close() } catch (_: Exception) { }
-        try { surfaces.remove(id)?.release() } catch (_: Exception) { }
+    private fun closeCameraIfCurrent(cameraId: String, attempt: Int) {
+        val current = synchronized(cameraLock) { openGeneration[cameraId] == attempt }
+        if (current) closeCamera(cameraId)
+    }
+
+    private fun closeCamera(cameraId: String) {
+        val toClose = synchronized(cameraLock) {
+            openGeneration[cameraId] = (openGeneration[cameraId] ?: 0) + 1
+            opening.remove(cameraId)
+            Triple(sessions.remove(cameraId), devices.remove(cameraId), surfaces.remove(cameraId))
+        }
+        try { toClose.first?.close() } catch (_: Exception) { }
+        try { toClose.second?.close() } catch (_: Exception) { }
+        try { toClose.third?.release() } catch (_: Exception) { }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        if (::backView.isInitialized && backView.isAvailable && backId != null && allowedIds?.contains(backId) == true) {
+            openCamera(backId!!, backView)
+        }
+        if (::frontView.isInitialized && frontView.isAvailable && frontId != null && allowedIds?.contains(frontId) == true) {
+            openCamera(frontId!!, frontView)
+        }
     }
 
     override fun onPause() {
-        for (id in devices.keys.toList()) closeCamera(id)
+        resumed = false
+        val ids = synchronized(cameraLock) { (devices.keys + opening + surfaces.keys).toSet() }
+        ids.forEach { closeCamera(it) }
         super.onPause()
     }
 
     override fun onDestroy() {
-        for (id in devices.keys.toList()) closeCamera(id)
+        resumed = false
+        val ids = synchronized(cameraLock) { (devices.keys + opening + surfaces.keys).toSet() }
+        ids.forEach { closeCamera(it) }
         thread?.quitSafely()
         thread = null
         handler = null
